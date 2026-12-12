@@ -4,6 +4,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_opener::OpenerExt;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -203,6 +204,28 @@ pub async fn cli_login(app: AppHandle, kind: String, account_id: String) -> Resu
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("Could not start {} sign-in: {}", kind, e))?;
+    let opened = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let readers: Vec<Box<dyn std::io::Read + Send>> = vec![
+        Box::new(child.stdout.take().ok_or("No stdout")?),
+        Box::new(child.stderr.take().ok_or("No stderr")?),
+    ];
+    for reader in readers {
+        let app = app.clone();
+        let opened = opened.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(reader).lines().map_while(Result::ok) {
+                let Some(start) = line.find("https://") else { continue };
+                let url: String = line[start..].split_whitespace().next().unwrap_or("").to_string();
+                if !url.contains("oauth") && !url.contains("auth") {
+                    continue;
+                }
+                if !opened.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    let _ = app.opener().open_url(url.clone(), None::<&str>);
+                    let _ = app.emit("mistbar://login-url", url);
+                }
+            }
+        });
+    }
     tauri::async_runtime::spawn_blocking(move || {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(300);
         loop {
