@@ -39,6 +39,12 @@ input {
 
 .animate-fade { animation: mistbar-fade 180ms ease-out both; }
 .animate-pop { animation: mistbar-pop 240ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+@keyframes mistbar-slide {
+  from { opacity: 0; transform: translateX(-16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.animate-slide { animation: mistbar-slide 260ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 .animate-rise { animation: mistbar-rise 200ms ease-out both; }
 
 .no-motion *, .no-motion *::before, .no-motion *::after {

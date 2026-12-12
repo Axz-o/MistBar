@@ -33,6 +33,8 @@ const inputClass =
   "w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[13px] text-zinc-100 placeholder-zinc-600 outline-none focus:border-white/20";
 const labelClass = "mb-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500";
 
+type SettingsTab = "providers" | "appearance" | "profile";
+
 export default function SettingsModal({ state, prefs, onPrefsChange, onChange, onClose }: SettingsModalProps) {
   const [view, setView] = useState<View>(state.accounts.length ? "list" : "pick");
   const [provider, setProvider] = useState<ProviderId>("openrouter");
@@ -40,6 +42,7 @@ export default function SettingsModal({ state, prefs, onPrefsChange, onChange, o
   const [apiKey, setApiKey] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [clientId, setClientId] = useState("");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("providers");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [local, setLocal] = useState<LocalModels[]>([]);
@@ -158,27 +161,65 @@ export default function SettingsModal({ state, prefs, onPrefsChange, onChange, o
     });
 
   const header = (title: string, back?: View) => (
-    <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
-      <div className="flex items-center gap-2">
-        {back && (
-          <button type="button" onClick={() => setView(back)} className="rounded-md p-1 text-zinc-500 hover:bg-white/5 hover:text-zinc-300">
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
-          </button>
-        )}
-        <span className="text-[13px] font-medium text-zinc-200">{title}</span>
-      </div>
-      <button type="button" onClick={onClose} className="rounded-md p-1 text-zinc-500 hover:bg-white/5 hover:text-zinc-300">
-        <X className="h-4 w-4" strokeWidth={1.75} />
-      </button>
+    <div className="flex items-center gap-2 px-5 pt-3">
+      {back && (
+        <button type="button" onClick={() => setView(back)} className="rounded-md p-1 text-zinc-500 hover:bg-white/5 hover:text-zinc-300">
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+        </button>
+      )}
+      <span className="text-[13px] font-medium text-zinc-200">{title}</span>
     </div>
   );
 
   return (
-    <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-black/40 p-4">
-      <div className="flex max-h-full w-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0A0A0B]/95 shadow-2xl backdrop-blur-xl">
+    <div className={`flex w-[400px] shrink-0 flex-col overflow-hidden rounded-[22px] border border-white/[0.1] bg-[#111113]/85 shadow-2xl shadow-black/60 backdrop-blur-2xl ${prefs.animations ? "animate-slide" : ""}`}>
+      <div className="flex items-center gap-1 border-b border-white/[0.06] px-3 py-2.5">
+        {([["providers", "Providers"], ["appearance", "Appearance"], ["profile", "Profile"]] as const).map(([id, label]) => (
+          <button key={id} type="button" onClick={() => setSettingsTab(id)} className={`rounded-lg px-3 py-1.5 text-[12px] transition-colors ${settingsTab === id ? "bg-white/[0.1] text-zinc-100" : "text-zinc-500 hover:text-zinc-300"}`}>
+            {label}
+          </button>
+        ))}
+        <button type="button" onClick={onClose} className="ml-auto rounded-md p-1 text-zinc-500 hover:bg-white/5 hover:text-zinc-300">
+          <X className="h-4 w-4" strokeWidth={1.75} />
+        </button>
+      </div>
+      {settingsTab === "appearance" && <div className="flex-1 overflow-y-auto px-5 py-4">
+              <div>
+                <span className="text-[13px] font-medium text-zinc-200">Appearance</span>
+                <div className="mt-2 divide-y divide-white/[0.06] rounded-xl bg-white/[0.03]">
+                  {([
+                    ["screenBlur", "Blur the whole screen", "Dim and blur everything behind Mistbar"],
+                    ["draggable", "Movable panel", "Drag the panel anywhere on screen"],
+                    ["animations", "Animations", "Smooth open, resize and message transitions"],
+                  ] as const).map(([key, title, hint]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => onPrefsChange({ ...prefs, [key]: !prefs[key] })}
+                      className="flex w-full items-center justify-between px-3 py-2.5 text-left"
+                    >
+                      <span>
+                        <span className="block text-[12px] text-zinc-200">{title}</span>
+                        <span className="block text-[11px] text-zinc-500">{hint}</span>
+                      </span>
+                      <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${prefs[key] ? "bg-zinc-100" : "bg-white/15"}`}>
+                        <span className={`absolute top-0.5 h-4 w-4 rounded-full transition-all ${prefs[key] ? "left-[18px] bg-[#0A0A0B]" : "left-0.5 bg-zinc-400"}`} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+      </div>}
+      {settingsTab === "profile" && (
+        <div className="flex-1 space-y-2 px-5 py-4">
+          <p className={labelClass}>Your name</p>
+          <input value={prefs.userName} onChange={(e) => onPrefsChange({ ...prefs, userName: e.target.value })} placeholder="Name" spellCheck={false} className={inputClass} />
+        </div>
+      )}
+      <div className={`min-h-0 flex-1 flex-col ${settingsTab === "providers" ? "flex" : "hidden"}`}>
         {view === "list" && (
           <>
-            {header("Settings")}
+            {header("Accounts")}
             <div className="flex-1 overflow-y-auto px-5 py-4">
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-baseline gap-2">
@@ -262,31 +303,6 @@ export default function SettingsModal({ state, prefs, onPrefsChange, onChange, o
                     </div>
                   );
                 })}
-              </div>
-              <div className="mt-6">
-                <span className="text-[13px] font-medium text-zinc-200">Appearance</span>
-                <div className="mt-2 divide-y divide-white/[0.06] rounded-xl bg-white/[0.03]">
-                  {([
-                    ["screenBlur", "Blur the whole screen", "Dim and blur everything behind Mistbar"],
-                    ["draggable", "Movable panel", "Drag the panel anywhere on screen"],
-                    ["animations", "Animations", "Smooth open, resize and message transitions"],
-                  ] as const).map(([key, title, hint]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => onPrefsChange({ ...prefs, [key]: !prefs[key] })}
-                      className="flex w-full items-center justify-between px-3 py-2.5 text-left"
-                    >
-                      <span>
-                        <span className="block text-[12px] text-zinc-200">{title}</span>
-                        <span className="block text-[11px] text-zinc-500">{hint}</span>
-                      </span>
-                      <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${prefs[key] ? "bg-zinc-100" : "bg-white/15"}`}>
-                        <span className={`absolute top-0.5 h-4 w-4 rounded-full transition-all ${prefs[key] ? "left-[18px] bg-[#0A0A0B]" : "left-0.5 bg-zinc-400"}`} />
-                      </span>
-                    </button>
-                  ))}
-                </div>
               </div>
               {busy && <Loader2 className="mt-3 h-4 w-4 animate-spin text-zinc-500" />}
               {status && <p className="mt-3 text-[11px] text-zinc-500">{status}</p>}

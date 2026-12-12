@@ -15,6 +15,7 @@ import {
 import { applyBackdrop, loadPreferences, savePreferences, type Preferences } from "../lib/preferences";
 import SettingsModal from "./SettingsModal";
 import ResponseCard from "./ResponseCard";
+import ModelIcon from "./ModelIcon";
 
 const BASE_HEIGHT = 440;
 const EXPANDED_HEIGHT = 620;
@@ -44,6 +45,7 @@ export default function CommandOverlay() {
   const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [openKey, setOpenKey] = useState(0);
+  const [nameDraft, setNameDraft] = useState("");
   const [shot, setShot] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -52,6 +54,8 @@ export default function CommandOverlay() {
   const account = activeAccount(accounts);
   const connected = isReady(account);
   const hasRun = turns.length > 0;
+  const onboarding = !prefs.userName.trim();
+  const initial = prefs.userName.trim().charAt(0).toUpperCase();
 
   const updateAccounts = useCallback((next: AccountsState) => {
     saveAccounts(next);
@@ -201,13 +205,32 @@ export default function CommandOverlay() {
         }}
         className={`relative flex flex-col overflow-hidden rounded-[22px] border border-white/[0.1] bg-[#111113]/80 shadow-2xl shadow-black/60 backdrop-blur-2xl ${prefs.animations ? "animate-pop" : ""} ${prefs.draggable ? "cursor-default" : ""}`}
       >
+        {onboarding && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-[#111113] px-10 text-center">
+            <Sparkles className="h-7 w-7 text-zinc-300" strokeWidth={1.5} />
+            <div>
+              <p className="text-[18px] font-medium text-zinc-100">Welcome to Mistbar</p>
+              <p className="mt-1 text-[13px] text-zinc-500">What should we call you?</p>
+            </div>
+            <form
+              className="flex w-full max-w-xs gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (nameDraft.trim()) updatePrefs({ ...prefs, userName: nameDraft.trim() });
+              }}
+            >
+              <input autoFocus value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} placeholder="Your name" spellCheck={false} className="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[13px] text-zinc-100 outline-none focus:border-white/20" />
+              <button type="submit" disabled={!nameDraft.trim()} className="rounded-xl bg-zinc-100 px-4 text-[13px] font-medium text-[#0A0A0B] disabled:opacity-30">Continue</button>
+            </form>
+          </div>
+        )}
         <form onSubmit={onSubmit} className="flex items-center gap-3 px-5 pb-3 pt-4">
           <Sparkles className="h-[18px] w-[18px] shrink-0 text-zinc-400" strokeWidth={1.75} />
           <input
             ref={inputRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={hasRun ? "Ask a follow-up" : "Ask Mistbar anything"}
+            placeholder={hasRun ? "Ask a follow-up" : prefs.userName ? `Hi ${prefs.userName}, ask anything` : "Ask Mistbar anything"}
             spellCheck={false}
             autoFocus
             className="w-full bg-transparent text-[16px] text-zinc-50 placeholder-zinc-500 outline-none"
@@ -228,16 +251,22 @@ export default function CommandOverlay() {
             <div className="space-y-5">
               {turns.map((turn, index) => (
                 <div key={index} className="space-y-2.5">
-                  <div className="flex justify-end">
+                  <div className={`flex items-start justify-end gap-2 ${prefs.animations ? "animate-rise" : ""}`}>
                     <p className="max-w-[80%] select-text rounded-2xl bg-white/[0.08] px-3.5 py-2 text-[13px] text-zinc-100">
                       {turn.prompt}
                     </p>
+                    <span className="mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-zinc-200 text-[11px] font-semibold text-[#0A0A0B]">{initial}</span>
                   </div>
+                  <div className={`flex items-start gap-2.5 ${prefs.animations ? "animate-rise" : ""}`}>
+                    <ModelIcon account={account} />
+                    <div className="min-w-0 flex-1 pt-0.5">
                   <ResponseCard
                     text={turn.response}
                     streaming={streaming && index === turns.length - 1}
                     error={turn.error}
                   />
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -330,19 +359,21 @@ export default function CommandOverlay() {
           )}
         </div>
 
-        {settingsOpen && (
-          <SettingsModal
-            state={accounts}
-            prefs={prefs}
-            onPrefsChange={updatePrefs}
-            onChange={setAccounts}
-            onClose={() => {
-              setSettingsOpen(false);
-              focusInput();
-            }}
-          />
-        )}
       </div>
+      {settingsOpen && (
+        <div style={{ height: EXPANDED_HEIGHT, transform: `translate(${offset.x}px, ${offset.y}px)` }} className="ml-3 flex">
+      <SettingsModal
+          state={accounts}
+          prefs={prefs}
+          onPrefsChange={updatePrefs}
+          onChange={setAccounts}
+          onClose={() => {
+            setSettingsOpen(false);
+            focusInput();
+          }}
+        />
+        </div>
+      )}
     </div>
   );
 }
