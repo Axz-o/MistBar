@@ -49,14 +49,14 @@ let _ = window_vibrancy::clear_acrylic(window);
 fn show_overlay(app: &AppHandle) {
     let Some(window) = main_window(app) else { return };
     let pos = window.cursor_position().ok();
+    fit_to_monitor(&window);
+    let _ = window.emit("mistbar://shown", ());
+    let _ = window.show();
+    let _ = window.unminimize();
+    let _ = window.set_focus();
     std::thread::spawn(move || {
         let shot = pos.and_then(|p| backdrop::capture(p.x as i32, p.y as i32));
-        fit_to_monitor(&window);
-        let _ = window.emit("mistbar://shown", shot);
-        std::thread::sleep(std::time::Duration::from_millis(40));
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
+        let _ = window.emit("mistbar://backdrop", shot);
     });
 }
 
@@ -111,6 +111,7 @@ pub fn run() {
 
             if let Some(window) = app.get_webview_window("main") {
                 fit_to_monitor(&window);
+                let _ = window.set_content_protected(true);
                 apply_backdrop(&window, false);
             }
 

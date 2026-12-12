@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, Check, ChevronDown, Plus, Settings, Sparkles } from "lucide-react";
 import { presets, type Preset } from "../skills/presets";
-import { hideWindow, onWindowShown } from "../lib/window";
+import { hideWindow, onBackdrop, onWindowShown } from "../lib/window";
 import { streamChat } from "../lib/ai";
 import { modelLabel, modelsFor } from "../lib/models";
 import {
@@ -87,14 +87,16 @@ export default function CommandOverlay() {
   useEffect(() => {
     focusInput();
     window.addEventListener("focus", focusInput);
-    const unlisten = onWindowShown((s) => {
-      setShot(s);
+    const unlisten = onWindowShown(() => {
+      setShot(null);
       setOpenKey((k) => k + 1);
       focusInput();
     });
+    const unBackdrop = onBackdrop(setShot);
     return () => {
       window.removeEventListener("focus", focusInput);
       unlisten.then((fn) => fn());
+      unBackdrop.then((fn) => fn());
     };
   }, [focusInput]);
 
@@ -187,7 +189,7 @@ export default function CommandOverlay() {
       className={`flex h-full w-full items-center justify-center relative ${prefs.animations ? "animate-fade" : "no-motion"}`}
     >
       {prefs.screenBlur && shot && (
-        <img src={shot} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover" style={{ filter: "blur(28px) brightness(0.55) saturate(1.2)" }} />
+        <img src={shot} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover ${prefs.animations ? "animate-fade" : ""}`} style={{ filter: "blur(28px) brightness(0.55) saturate(1.2)" }} />
       )}
       {prefs.screenBlur && <div className="pointer-events-none absolute inset-0 bg-black/25" />}
       <div
