@@ -76,23 +76,34 @@ fn managed_bin(app: &AppHandle, kind: &str) -> Option<PathBuf> {
 }
 
 fn command(program: &str) -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new(program);
     #[cfg(windows)]
-    {
-        let mut cmd = Command::new("cmd");
-        cmd.arg("/C").arg(program).creation_flags(CREATE_NO_WINDOW);
-        cmd
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd
+}
+
+fn find_in_path(name: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path).map(|dir| dir.join(name)).find(|p| p.is_file())
+}
+
+fn resolve_program(name: &str) -> String {
+    if cfg!(windows) {
+        for ext in ["cmd", "exe", "bat"] {
+            if let Some(p) = find_in_path(&format!("{}.{}", name, ext)) {
+                return p.to_string_lossy().into_owned();
+            }
+        }
     }
-    #[cfg(not(windows))]
-    {
-        Command::new(program)
-    }
+    name.to_string()
 }
 
 fn cli_command(app: &AppHandle, kind: &str, account_id: Option<&str>) -> Result<Command, String> {
     let s = spec(kind)?;
     let program = managed_bin(app, kind)
         .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_else(|| s.bin.to_string());
+        .unwrap_or_else(|| resolve_program(s.bin));
     let mut cmd = command(&program);
     if let Some(id) = account_id {
         cmd.env(s.config_env, account_dir(app, id)?);
@@ -132,7 +143,7 @@ pub async fn cli_install(app: AppHandle, kind: String) -> Result<String, String>
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let package = format!("{}@latest", s.package);
     tauri::async_runtime::spawn_blocking(move || {
-        let out = command("npm")
+        let out = command(&resolve_program("npm"))
             .args(["install", "--no-fund", "--no-audit", "--prefix"])
             .arg(&dir)
             .arg(&package)
@@ -179,39 +190,42 @@ pub async fn cli_account_status(app: AppHandle, kind: String, account_id: String
 }
 
 #[tauri::command]
-pub fn cli_login(app: AppHandle, kind: String, account_id: String) -> Result<(), String> {
-    let s = spec(&kind)?;
-    let program = managed_bin(&app, &kind)
-        .map(|p| format!("\"{}\"", p.to_string_lossy()))
-        .unwrap_or_else(|| s.bin.to_string());
-    let login = if kind == "claude" { format!("{} auth login", program) } else { format!("{} login", program) };
-    let dir = account_dir(&app, &account_id)?;
-    #[cfg(windows)]
-    {
-        Command::new("cmd")
-            .args(["/C", "start", "Mistbar sign-in", "cmd", "/K"])
-            .arg(&login)
-            .env(s.config_env, &dir)
-            .spawn()
-            .map_err(|e| e.to_string())?;
+pub async fn cli_login(app: AppHandle, kind: String, account_id: String) -> Result<(), String> {
+    let mut cmd = cli_command(&app, &kind, Some(&account_id))?;
+    if kind == "claude" {
+        cmd.args(["auth", "login"]);
+    } else {
+        cmd.arg("login");
     }
-    #[cfg(target_os = "macos")]
-    {
-        let script = format!("{}='{}' {}", s.config_env, dir.to_string_lossy(), login.replace('"', "\\\""));
-        Command::new("osascript")
-            .args(["-e", &format!("tell application \"Terminal\" to do script \"{}\"", script)])
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        Command::new("x-terminal-emulator")
-            .args(["-e", "sh", "-c", &login])
-            .env(s.config_env, &dir)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Could not start {} sign-in: {}", kind, e))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(300);
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) if status.success() => return Ok(()),
+                Ok(Some(_)) => {
+                    let mut err = String::new();
+                    if let Some(mut e) = child.stderr.take() {
+                        let _ = std::io::Read::read_to_string(&mut e, &mut err);
+                    }
+                    return Err(if err.trim().is_empty() { "Sign-in was not completed".into() } else { err.chars().take(400).collect() });
+                }
+                Ok(None) if std::time::Instant::now() > deadline => {
+                    let _ = child.kill();
+                    return Err("Sign-in timed out".into());
+                }
+                Ok(None) => std::thread::sleep(std::time::Duration::from_millis(300)),
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
