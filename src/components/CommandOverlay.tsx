@@ -88,7 +88,6 @@ export default function CommandOverlay() {
     focusInput();
     window.addEventListener("focus", focusInput);
     const unlisten = onWindowShown(() => {
-      setShot(null);
       setOpenKey((k) => k + 1);
       focusInput();
     });
