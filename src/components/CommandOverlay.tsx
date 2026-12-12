@@ -233,7 +233,7 @@ export default function CommandOverlay() {
             placeholder={hasRun ? "Ask a follow-up" : prefs.userName ? `Hi ${prefs.userName}, ask anything` : "Ask Mistbar anything"}
             spellCheck={false}
             autoFocus
-            className="w-full bg-transparent text-[16px] text-zinc-50 placeholder-zinc-500 outline-none"
+            className="w-full bg-transparent text-[17px] text-zinc-50 placeholder-zinc-500 outline-none"
           />
           <button
             type="submit"
@@ -252,7 +252,7 @@ export default function CommandOverlay() {
               {turns.map((turn, index) => (
                 <div key={index} className="space-y-2.5">
                   <div className={`flex items-start justify-end gap-2 ${prefs.animations ? "animate-rise" : ""}`}>
-                    <p className="max-w-[80%] select-text rounded-2xl bg-white/[0.08] px-3.5 py-2 text-[13px] text-zinc-100">
+                    <p className="max-w-[80%] select-text rounded-2xl bg-white/[0.08] px-4 py-2 text-[15px] text-zinc-100">
                       {turn.prompt}
                     </p>
                     <span className="mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-zinc-200 text-[11px] font-semibold text-[#0A0A0B]">{initial}</span>
@@ -282,7 +282,7 @@ export default function CommandOverlay() {
                     className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/[0.06]"
                   >
                     <Icon className="h-4 w-4 shrink-0 text-zinc-500" strokeWidth={1.75} />
-                    <span className="text-[13px] text-zinc-300">{preset.title}</span>
+                    <span className="text-[14px] text-zinc-300">{preset.title}</span>
                   </button>
                 );
               })}
@@ -290,7 +290,7 @@ export default function CommandOverlay() {
           )}
         </div>
 
-        <div className="relative flex items-center justify-between px-4 py-2.5 text-[11px] text-zinc-500">
+        <div className="relative flex items-center justify-between px-4 py-2.5 text-[12px] text-zinc-500">
           <div className="flex items-center gap-1">
             {hasRun ? (
               <button type="button" onClick={newPrompt} className="flex items-center gap-1 rounded-md px-2 py-1 hover:bg-white/5 hover:text-zinc-300">

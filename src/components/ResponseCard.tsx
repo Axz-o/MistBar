@@ -49,7 +49,7 @@ interface ResponseCardProps {
 
 export default function ResponseCard({ text, streaming, error }: ResponseCardProps) {
   return (
-    <div className="group space-y-3 text-[13.5px] leading-relaxed text-zinc-200">
+    <div className="group space-y-3 text-[15px] leading-[1.65] text-zinc-200">
       {parse(text).map((segment, index) =>
         segment.type === "code" ? (
           <div key={index} className="overflow-hidden rounded-xl bg-black/40">
@@ -57,7 +57,7 @@ export default function ResponseCard({ text, streaming, error }: ResponseCardPro
               <span className="text-[10px] uppercase tracking-wider text-zinc-600">{segment.lang || "code"}</span>
               <CopyButton text={segment.content} label="Copy" />
             </div>
-            <pre className="overflow-x-auto px-3 pb-2.5 font-mono text-[12px] text-zinc-300">
+            <pre className="overflow-x-auto px-3 pb-2.5 font-mono text-[13px] text-zinc-300">
               <code>{segment.content}</code>
             </pre>
           </div>
@@ -69,7 +69,7 @@ export default function ResponseCard({ text, streaming, error }: ResponseCardPro
       )}
       {streaming && !text && <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-zinc-400" />}
       {streaming && text && <span className="inline-block h-3.5 w-1 animate-pulse bg-zinc-400 align-middle" />}
-      {error && <p className="rounded-xl bg-white/[0.04] px-3 py-2 text-[12px] text-zinc-400">{error}</p>}
+      {error && <p className="text-[14px] text-zinc-400">{/workspace routing|Reconnecting/i.test(error) ? "Codex could not reach OpenAI right now. Try again in a moment or sign in again in Settings." : error}</p>}
       {text && !streaming && (
         <div className="opacity-0 transition-opacity group-hover:opacity-100">
           <CopyButton text={text} label="Copy" />
