@@ -322,10 +322,10 @@ export default function CommandOverlay() {
           </div>
 
           {pickerOpen && (
-            <div className={`absolute bottom-full right-3 z-10 mb-1 max-h-80 w-72 origin-bottom-right overflow-y-auto rounded-2xl border border-white/10 bg-[#161618]/95 p-1.5 shadow-2xl backdrop-blur-xl ${prefs.animations ? "animate-menu" : ""}`} >
+            <div className={`absolute inset-x-0 bottom-full z-10 max-h-72 overflow-y-auto bg-[#1a1a1c] px-3 pb-1 pt-2 shadow-[0_-12px_24px_-12px_rgba(0,0,0,0.6)] ${prefs.animations ? "animate-drawer" : ""}`} >
               {accounts.accounts.map((a) => (
                 <div key={a.id} className="pb-1">
-                  <p className="flex items-center gap-1.5 truncate px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wider text-zinc-500"><ProviderLogo account={a} size={11} />{a.label}</p>
+                  <p className="flex items-center gap-1.5 truncate px-2.5 pb-1 pt-1 text-[11px] text-zinc-500"><ProviderLogo account={a} size={11} />{a.label}</p>
                   {modelsFor(a).map((m) => {
                     const active = a.id === accounts.activeId && a.selectedModel === m.id;
                     return (

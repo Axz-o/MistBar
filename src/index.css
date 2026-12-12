@@ -54,6 +54,12 @@ input {
 }
 
 .animate-menu { animation: mistbar-menu 180ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+@keyframes mistbar-drawer {
+  from { opacity: 0; clip-path: inset(100% 0 0 0); transform: translateY(8px); }
+  to { opacity: 1; clip-path: inset(0 0 0 0); transform: translateY(0); }
+}
+
+.animate-drawer { animation: mistbar-drawer 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 .animate-rise { animation: mistbar-rise 200ms ease-out both; }
 
 .no-motion *, .no-motion *::before, .no-motion *::after {
