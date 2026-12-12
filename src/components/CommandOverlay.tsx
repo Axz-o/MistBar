@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CornerDownLeft, Plus, Search, Settings } from "lucide-react";
+import { Check, ChevronUp, CornerDownLeft, Plus, Search, Settings } from "lucide-react";
 import { presets, type Preset } from "../skills/presets";
 import { hideWindow, onWindowShown, resizeWindow } from "../lib/window";
-import { isConfigured, loadConfig, streamChat, type AiConfig } from "../lib/ai";
+import { streamChat } from "../lib/ai";
+import {
+  activeAccount,
+  isReady,
+  loadAccounts,
+  refreshIfNeeded,
+  saveAccounts,
+  type AccountsState,
+} from "../lib/accounts";
 import SettingsModal from "./SettingsModal";
 import ResponseCard from "./ResponseCard";
 
@@ -11,8 +19,9 @@ const EXPANDED_HEIGHT = 620;
 
 export default function CommandOverlay() {
   const [query, setQuery] = useState("");
-  const [config, setConfig] = useState<AiConfig>(loadConfig);
+  const [accounts, setAccounts] = useState<AccountsState>(loadAccounts);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [response, setResponse] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState("");
@@ -20,7 +29,13 @@ export default function CommandOverlay() {
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  const connected = isConfigured(config);
+  const account = activeAccount(accounts);
+  const connected = isReady(account);
+
+  const updateAccounts = useCallback((next: AccountsState) => {
+    saveAccounts(next);
+    setAccounts(next);
+  }, []);
 
   const focusInput = useCallback(() => {
     requestAnimationFrame(() => inputRef.current?.focus());
@@ -54,7 +69,8 @@ export default function CommandOverlay() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        hideWindow();
+        if (switcherOpen) setSwitcherOpen(false);
+        else hideWindow();
       } else if (event.ctrlKey && event.key === ",") {
         event.preventDefault();
         setSettingsOpen(true);
@@ -65,7 +81,7 @@ export default function CommandOverlay() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [newPrompt]);
+  }, [newPrompt, switcherOpen]);
 
   const applyPreset = (preset: Preset) => {
     setQuery(preset.prompt);
@@ -76,7 +92,7 @@ export default function CommandOverlay() {
     event.preventDefault();
     const prompt = query.trim();
     if (!prompt || streaming) return;
-    if (!connected) {
+    if (!connected || !account) {
       setSettingsOpen(true);
       return;
     }
@@ -88,7 +104,11 @@ export default function CommandOverlay() {
     setError("");
     setStreaming(true);
     try {
-      await streamChat(config, prompt, (token) => setResponse((r) => r + token), controller.signal);
+      const fresh = await refreshIfNeeded(account);
+      if (fresh !== account) {
+        updateAccounts({ ...accounts, accounts: accounts.accounts.map((a) => (a.id === fresh.id ? fresh : a)) });
+      }
+      await streamChat(fresh, prompt, (token) => setResponse((r) => r + token), controller.signal);
     } catch (e) {
       if ((e as Error).name !== "AbortError") setError((e as Error).message);
     } finally {
@@ -139,7 +159,7 @@ export default function CommandOverlay() {
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/10 px-5 py-2.5 text-[11px] text-zinc-500">
+        <div className="relative flex items-center justify-between border-t border-white/10 px-5 py-2.5 text-[11px] text-zinc-500">
           <div className="flex items-center gap-2">
             <span>Esc to close</span>
             <span className="text-zinc-700">·</span>
@@ -154,11 +174,17 @@ export default function CommandOverlay() {
               </>
             )}
           </div>
-          <div className="flex items-center gap-3">
-            <span className="flex max-w-[180px] items-center gap-1.5 truncate">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              title="Switch account"
+              onClick={() => (accounts.accounts.length ? setSwitcherOpen((v) => !v) : setSettingsOpen(true))}
+              className="flex max-w-[200px] items-center gap-1.5 rounded-md px-2 py-1 hover:bg-white/5 hover:text-zinc-300"
+            >
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${connected ? "bg-emerald-400" : "bg-zinc-600"}`} />
-              <span className="truncate">{connected ? config.model : "Not connected"}</span>
-            </span>
+              <span className="truncate">{connected && account ? account.selectedModel : "Not connected"}</span>
+              {accounts.accounts.length > 0 && <ChevronUp className="h-3 w-3 shrink-0" />}
+            </button>
             <button
               type="button"
               title="Settings (Ctrl+,)"
@@ -169,17 +195,47 @@ export default function CommandOverlay() {
               <span>Settings</span>
             </button>
           </div>
+
+          {switcherOpen && (
+            <div className="absolute bottom-full right-4 z-10 mb-2 max-h-64 w-72 overflow-y-auto rounded-xl border border-white/10 bg-[#0A0A0B]/95 p-1 shadow-2xl backdrop-blur-xl">
+              {accounts.accounts.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => {
+                    updateAccounts({ ...accounts, activeId: a.id });
+                    setSwitcherOpen(false);
+                    focusInput();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-white/5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[12px] text-zinc-200">{a.label}</p>
+                    <p className="truncate text-[11px] text-zinc-500">{a.selectedModel || "No model selected"}</p>
+                  </div>
+                  {a.id === accounts.activeId && <Check className="h-3.5 w-3.5 shrink-0 text-zinc-300" />}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setSwitcherOpen(false);
+                  setSettingsOpen(true);
+                }}
+                className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-white/10 px-3 py-2 text-left text-[12px] text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                Manage accounts
+              </button>
+            </div>
+          )}
         </div>
 
         {settingsOpen && (
           <SettingsModal
-            config={config}
+            state={accounts}
+            onChange={setAccounts}
             onClose={() => {
-              setSettingsOpen(false);
-              focusInput();
-            }}
-            onSave={(next) => {
-              setConfig(next);
               setSettingsOpen(false);
               focusInput();
             }}

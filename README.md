@@ -44,8 +44,9 @@ Most AI tools are trapped inside a browser tab. Mistbar puts a clean, blurred co
 | :--- | :--- |
 | **Glass Overlay** | `Alt + Space` shows, centers and focuses a frameless, always-on-top glass bar. `Esc` hides it instantly. |
 | **System Tray** | Runs quietly in the tray with `Show Mistbar` and `Quit`. |
-| **OpenRouter Login** | `Connect with OpenRouter` signs you in through the browser (OAuth PKCE) and stores the key automatically, no copy-pasting. |
-| **Manual API Key** | Use any OpenAI-compatible API with your own key and optional custom Base URL. |
+| **Multi-Account** | Connect up to 20 accounts (OpenRouter, Google Gemini, Anthropic Claude, OpenAI, xAI Grok, Local AI) and switch between them from the status bar. |
+| **Browser Sign-in** | OAuth PKCE in your browser for OpenRouter and Google Gemini (with your own Google Client ID), via a temporary local callback port. |
+| **API Keys** | Paste a key for any supported provider, with optional custom Base URL. Native Anthropic streaming included. |
 | **Local AI** | Detects running LM Studio (`:1234`) and Ollama (`:11434`) models and lets you pick one with a click. |
 | **Live Streaming** | Responses stream in real time into a monochrome card, with `Copy` for the whole answer and for every code block. |
 | **Quick Actions** | One-click presets for common tasks fill the command bar. |
@@ -96,7 +97,7 @@ npm run tauri dev
 
 ### 3. Connect a Model
 
-Press `Alt + Space`, then `Ctrl + ,` and choose **Connect with OpenRouter**, enter an **API key**, or click **Detect local models**.
+Press `Alt + Space`, then `Ctrl + ,`, click **Add account**, pick a provider and use **Browser Sign-in**, **API Key** or **Detect local models**. Claude, ChatGPT and Grok have no public third-party OAuth, so they connect with an API key.
 
 ---
 
@@ -104,7 +105,7 @@ Press `Alt + Space`, then `Ctrl + ,` and choose **Connect with OpenRouter**, ent
 
 | Version | Milestone |
 | :--- | :--- |
-| `v0.1.0` | Glass overlay, tray, OpenRouter OAuth, API keys, local AI detection, streaming responses |
+| `v0.1.0` | Glass overlay, tray, multi-account (OpenRouter, Gemini, Claude, OpenAI, Grok, Local AI), streaming responses |
 | `v0.2.0` - `v0.9.0` | Prompt-to-plan engine with Human-in-the-Loop approval cards |
 | `v0.10.0` - `v0.29.0` | File skills: organize folders, batch rename, PDF and invoice extraction to CSV |
 | `v0.30.0` - `v0.49.0` | Browser skills: research, price comparison, page summaries |

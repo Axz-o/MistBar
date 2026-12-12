@@ -1,30 +1,48 @@
 import { useEffect, useState } from "react";
-import { Check, Eye, EyeOff, Loader2, LogIn, RefreshCw, Search, X } from "lucide-react";
-import { connectOpenRouter } from "../lib/auth";
+import { ArrowLeft, Check, Cpu, ExternalLink, Loader2, LogIn, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import {
-  detectLocalModels,
-  getProvider,
-  listModels,
-  providers,
-  saveConfig,
-  type AiConfig,
+  MAX_ACCOUNTS,
+  createApiKeyAccount,
+  createLocalAccount,
+  getProviderInfo,
+  providerInfo,
+  saveAccounts,
+  signInGoogle,
+  signInOpenRouter,
+  type Account,
+  type AccountsState,
   type ProviderId,
-} from "../lib/ai";
+} from "../lib/accounts";
+import { detectLocalModels, listAccountModels, type LocalModels } from "../lib/ai";
 
 interface SettingsModalProps {
-  config: AiConfig;
+  state: AccountsState;
+  onChange: (state: AccountsState) => void;
   onClose: () => void;
-  onSave: (config: AiConfig) => void;
 }
 
-export default function SettingsModal({ config, onClose, onSave }: SettingsModalProps) {
-  const [draft, setDraft] = useState<AiConfig>(config);
-  const [showKey, setShowKey] = useState(false);
-  const [models, setModels] = useState<string[]>([]);
+type View = "list" | "pick" | "add";
+type Tab = "browser" | "apikey";
+
+const inputClass =
+  "w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[13px] text-zinc-100 placeholder-zinc-600 outline-none focus:border-white/20";
+const labelClass = "mb-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500";
+
+export default function SettingsModal({ state, onChange, onClose }: SettingsModalProps) {
+  const [view, setView] = useState<View>(state.accounts.length ? "list" : "pick");
+  const [provider, setProvider] = useState<ProviderId>("openrouter");
+  const [tab, setTab] = useState<Tab>("browser");
+  const [apiKey, setApiKey] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [clientId, setClientId] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [local, setLocal] = useState<LocalModels[]>([]);
+  const [models, setModels] = useState<Record<string, string[]>>({});
 
-  const provider = getProvider(draft.provider);
+  const info = getProviderInfo(provider);
+  const full = state.accounts.length >= MAX_ACCOUNTS;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -38,225 +56,352 @@ export default function SettingsModal({ config, onClose, onSave }: SettingsModal
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [onClose]);
 
-  const selectProvider = (id: ProviderId) => {
-    const next = getProvider(id);
-    setDraft((d) => ({ ...d, provider: id, baseUrl: next.baseUrl, model: "" }));
-    setModels([]);
-    setStatus("");
+  const commit = (next: AccountsState) => {
+    saveAccounts(next);
+    onChange(next);
   };
 
-  const detectLocal = async () => {
+  const addAccount = (account: Account) => {
+    if (full) {
+      setStatus(`Limit of ${MAX_ACCOUNTS} accounts reached.`);
+      return;
+    }
+    commit({ accounts: [...state.accounts, account], activeId: account.id });
+    setApiKey("");
+    setBaseUrl("");
+    setStatus("");
+    setView("list");
+  };
+
+  const updateAccount = (id: string, patch: Partial<Account>) =>
+    commit({ ...state, accounts: state.accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)) });
+
+  const removeAccount = (id: string) => {
+    const accounts = state.accounts.filter((a) => a.id !== id);
+    commit({ accounts, activeId: state.activeId === id ? (accounts[0]?.id ?? null) : state.activeId });
+  };
+
+  const run = async (task: () => Promise<void>) => {
     setBusy(true);
     setStatus("");
     try {
-      const found = await detectLocalModels();
-      if (!found.length) {
-        setStatus("No local models found on ports 1234 or 11434.");
-        setModels([]);
-        return;
+      await task();
+    } catch (e) {
+      setStatus((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pickProvider = (id: ProviderId) => {
+    setProvider(id);
+    setTab(getProviderInfo(id).oauth || id === "local" ? "browser" : "apikey");
+    setStatus("");
+    setLocal([]);
+    setView("add");
+  };
+
+  const browserSignIn = () =>
+    run(async () => {
+      if (provider === "openrouter") {
+        setStatus("Waiting for sign-in in your browser...");
+        addAccount(await signInOpenRouter());
+      } else if (provider === "gemini") {
+        setStatus("Waiting for Google sign-in in your browser...");
+        addAccount(await signInGoogle(clientId));
+      } else {
+        await openUrl(info.keysUrl);
+        setTab("apikey");
+        setStatus("Create a key in the opened page, then paste it here.");
       }
-      const preferred = found.find((f) => f.provider === draft.provider) ?? found[0];
-      setDraft((d) => ({
-        ...d,
-        provider: preferred.provider,
-        baseUrl: preferred.baseUrl,
-        model: preferred.models.includes(d.model) ? d.model : preferred.models[0],
-      }));
-      setModels(preferred.models);
-      setStatus(
-        found.map((f) => `${getProvider(f.provider).label}: ${f.models.length}`).join(" · "),
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
-  const fetchRemote = async () => {
-    setBusy(true);
-    setStatus("");
-    try {
-      const list = await listModels(draft.baseUrl, draft.apiKey);
-      setModels(list);
+  const connectKey = () =>
+    run(async () => {
+      if (!apiKey.trim()) throw new Error("Paste an API key first.");
+      addAccount(createApiKeyAccount(provider, apiKey, baseUrl));
+    });
+
+  const scanLocal = () =>
+    run(async () => {
+      const found = await detectLocalModels();
+      setLocal(found);
+      if (!found.length) setStatus("No local models found on ports 1234 or 11434.");
+    });
+
+  const loadModels = (account: Account) =>
+    run(async () => {
+      const list = await listAccountModels(account);
+      setModels((m) => ({ ...m, [account.id]: list }));
       setStatus(`${list.length} models available`);
-      if (list.length && !list.includes(draft.model)) setDraft((d) => ({ ...d, model: list[0] }));
-    } catch (error) {
-      setStatus(`Could not load models (${(error as Error).message})`);
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
-  const save = () => {
-    saveConfig(draft);
-    onSave(draft);
-  };
-
-  const inputClass =
-    "w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[13px] text-zinc-100 placeholder-zinc-600 outline-none focus:border-white/20";
+  const header = (title: string, back?: View) => (
+    <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
+      <div className="flex items-center gap-2">
+        {back && (
+          <button type="button" onClick={() => setView(back)} className="rounded-md p-1 text-zinc-500 hover:bg-white/5 hover:text-zinc-300">
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+        )}
+        <span className="text-[13px] font-medium text-zinc-200">{title}</span>
+      </div>
+      <button type="button" onClick={onClose} className="rounded-md p-1 text-zinc-500 hover:bg-white/5 hover:text-zinc-300">
+        <X className="h-4 w-4" strokeWidth={1.75} />
+      </button>
+    </div>
+  );
 
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-black/40 p-4">
       <div className="flex max-h-full w-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0A0A0B]/95 shadow-2xl backdrop-blur-xl">
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
-          <span className="text-[13px] font-medium text-zinc-200">Settings</span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md p-1 text-zinc-500 hover:bg-white/5 hover:text-zinc-300"
-          >
-            <X className="h-4 w-4" strokeWidth={1.75} />
-          </button>
-        </div>
+        {view === "list" && (
+          <>
+            {header("Settings")}
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              <div className="mb-3 flex items-center justify-between">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[13px] font-medium text-zinc-200">Accounts</span>
+                  <span className="text-[11px] text-zinc-500">
+                    {state.accounts.length} of {MAX_ACCOUNTS}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={full}
+                  onClick={() => setView("pick")}
+                  className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[12px] text-zinc-100 hover:border-white/25 disabled:opacity-40"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add account
+                </button>
+              </div>
+              <div className="space-y-2">
+                {state.accounts.map((account) => {
+                  const active = account.id === state.activeId;
+                  const list = models[account.id];
+                  return (
+                    <div
+                      key={account.id}
+                      className={`rounded-lg border px-3 py-2.5 ${active ? "border-white/25 bg-white/[0.06]" : "border-white/10 bg-white/[0.02]"}`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => commit({ ...state, activeId: account.id })}
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                        >
+                          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${active ? "bg-emerald-400" : "bg-zinc-600"}`} />
+                          <span className="truncate text-[12px] text-zinc-200">{account.label}</span>
+                          <span className="shrink-0 rounded border border-white/10 px-1 text-[10px] uppercase text-zinc-500">
+                            {account.authType}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          title="Load models"
+                          onClick={() => loadModels(account)}
+                          className="rounded-md p-1 text-zinc-500 hover:bg-white/5 hover:text-zinc-300"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Remove account"
+                          onClick={() => removeAccount(account.id)}
+                          className="rounded-md p-1 text-zinc-500 hover:bg-white/5 hover:text-zinc-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <div className="mt-2">
+                        {list?.length ? (
+                          <select
+                            value={account.selectedModel}
+                            onChange={(e) => updateAccount(account.id, { selectedModel: e.target.value })}
+                            className={`${inputClass} py-1.5 text-[12px]`}
+                          >
+                            {!list.includes(account.selectedModel) && <option value={account.selectedModel}>{account.selectedModel}</option>}
+                            {list.map((m) => (
+                              <option key={m} value={m} className="bg-[#0A0A0B]">
+                                {m}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            value={account.selectedModel}
+                            onChange={(e) => updateAccount(account.id, { selectedModel: e.target.value })}
+                            placeholder="Model id"
+                            spellCheck={false}
+                            className={`${inputClass} py-1.5 text-[12px]`}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {busy && <Loader2 className="mt-3 h-4 w-4 animate-spin text-zinc-500" />}
+              {status && <p className="mt-3 text-[11px] text-zinc-500">{status}</p>}
+            </div>
+          </>
+        )}
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setStatus("Waiting for OpenRouter login in your browser...");
-              try {
-                const key = await connectOpenRouter();
-                setDraft((d) => ({
-                  ...d,
-                  provider: "openrouter",
-                  baseUrl: getProvider("openrouter").baseUrl,
-                  apiKey: key,
-                  model: d.model || "openai/gpt-4o-mini",
-                }));
-                setStatus("Connected with OpenRouter. Pick a model and save.");
-              } catch (error) {
-                setStatus(`OpenRouter login failed (${(error as Error).message})`);
-              } finally {
-                setBusy(false);
-              }
-            }}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-2.5 text-[13px] text-zinc-100 hover:border-white/25 hover:bg-white/[0.1] disabled:opacity-50"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" strokeWidth={1.75} />}
-            Connect with OpenRouter
-          </button>
-
-          <div>
-            <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">Provider</p>
-            <div className="grid grid-cols-2 gap-2">
-              {providers.map((p) => (
+        {view === "pick" && (
+          <>
+            {header("Add account", state.accounts.length ? "list" : undefined)}
+            <div className="grid flex-1 grid-cols-2 gap-2 overflow-y-auto px-5 py-4">
+              {providerInfo.map((p) => (
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => selectProvider(p.id)}
-                  className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-[12px] transition-colors ${
-                    draft.provider === p.id
-                      ? "border-white/25 bg-white/[0.08] text-zinc-100"
-                      : "border-white/10 bg-white/[0.02] text-zinc-400 hover:border-white/20"
-                  }`}
+                  onClick={() => pickProvider(p.id)}
+                  className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-3 text-left text-[12px] text-zinc-300 hover:border-white/20 hover:bg-white/[0.05]"
                 >
-                  <span className="truncate">{p.label}</span>
-                  {draft.provider === p.id && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />}
+                  {p.id === "local" ? <Cpu className="h-4 w-4 text-zinc-500" /> : <LogIn className="h-4 w-4 text-zinc-500" />}
+                  {p.label}
                 </button>
               ))}
             </div>
-          </div>
+          </>
+        )}
 
-          <div>
-            <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">Base URL</p>
-            <input
-              value={draft.baseUrl}
-              onChange={(e) => setDraft((d) => ({ ...d, baseUrl: e.target.value }))}
-              spellCheck={false}
-              className={inputClass}
-            />
-          </div>
+        {view === "add" && (
+          <>
+            {header(info.label, "pick")}
+            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+              {provider === "local" ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={scanLocal}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-2.5 text-[13px] text-zinc-100 hover:border-white/25 disabled:opacity-50"
+                  >
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Cpu className="h-4 w-4" strokeWidth={1.75} />}
+                    Detect local models
+                  </button>
+                  {local.map((group) => (
+                    <div key={group.baseUrl}>
+                      <p className={labelClass}>{group.label}</p>
+                      <div className="space-y-1">
+                        {group.models.map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => addAccount(createLocalAccount(`${group.label} · ${m}`, group.baseUrl, m))}
+                            className="flex w-full items-center justify-between rounded-lg border border-white/10 px-3 py-2 text-left text-[12px] text-zinc-300 hover:border-white/20"
+                          >
+                            <span className="truncate">{m}</span>
+                            <Plus className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <>
+                  <div className="flex rounded-lg border border-white/10 p-0.5">
+                    {(["browser", "apikey"] as Tab[]).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setTab(t)}
+                        className={`flex-1 rounded-md py-1.5 text-[12px] ${tab === t ? "bg-white/[0.08] text-zinc-100" : "text-zinc-500 hover:text-zinc-300"}`}
+                      >
+                        {t === "browser" ? "Browser Sign-in" : "API Key"}
+                      </button>
+                    ))}
+                  </div>
 
-          <div>
-            <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-              API key{provider.local ? " (optional)" : ""}
-            </p>
-            <div className="relative">
-              <input
-                type={showKey ? "text" : "password"}
-                value={draft.apiKey}
-                onChange={(e) => setDraft((d) => ({ ...d, apiKey: e.target.value }))}
-                placeholder={provider.local ? "Not required for local models" : "sk-..."}
-                spellCheck={false}
-                autoComplete="off"
-                className={`${inputClass} pr-9`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowKey((v) => !v)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-zinc-500 hover:text-zinc-300"
-              >
-                {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              </button>
+                  {tab === "browser" ? (
+                    <div className="space-y-3">
+                      {provider === "gemini" && (
+                        <div>
+                          <p className={labelClass}>Google OAuth Client ID</p>
+                          <input
+                            value={clientId}
+                            onChange={(e) => setClientId(e.target.value)}
+                            placeholder="xxxx.apps.googleusercontent.com"
+                            spellCheck={false}
+                            className={inputClass}
+                          />
+                        </div>
+                      )}
+                      {!info.oauth && (
+                        <p className="text-[11px] leading-relaxed text-zinc-500">
+                          {info.label} has no public sign-in for third-party apps. This opens the key page in your browser; paste the key in the API Key tab.
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={browserSignIn}
+                        className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-2.5 text-[13px] text-zinc-100 hover:border-white/25 disabled:opacity-50"
+                      >
+                        {busy ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : info.oauth ? (
+                          <LogIn className="h-4 w-4" strokeWidth={1.75} />
+                        ) : (
+                          <ExternalLink className="h-4 w-4" strokeWidth={1.75} />
+                        )}
+                        {info.oauth ? "Sign in in browser" : "Open key page"}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div>
+                        <p className={labelClass}>API key</p>
+                        <input
+                          type="password"
+                          value={apiKey}
+                          onChange={(e) => setApiKey(e.target.value)}
+                          placeholder="Paste your key"
+                          spellCheck={false}
+                          autoComplete="off"
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <p className={labelClass}>Base URL (optional)</p>
+                        <input
+                          value={baseUrl}
+                          onChange={(e) => setBaseUrl(e.target.value)}
+                          placeholder={info.baseUrl}
+                          spellCheck={false}
+                          className={inputClass}
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openUrl(info.keysUrl)}
+                          className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-[12px] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          Get key
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={connectKey}
+                          className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-[12px] font-medium text-[#0A0A0B] hover:bg-white disabled:opacity-50"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          Connect
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+              {status && <p className="text-[11px] text-zinc-500">{status}</p>}
             </div>
-          </div>
-
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Model</p>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={detectLocal}
-                  disabled={busy}
-                  className="flex items-center gap-1.5 rounded-md border border-white/10 px-2 py-1 text-[11px] text-zinc-400 hover:border-white/20 hover:text-zinc-200 disabled:opacity-50"
-                >
-                  {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Search className="h-3 w-3" />}
-                  Detect local models
-                </button>
-                <button
-                  type="button"
-                  onClick={fetchRemote}
-                  disabled={busy}
-                  title="Load models from Base URL"
-                  className="rounded-md border border-white/10 px-2 py-1 text-zinc-400 hover:border-white/20 hover:text-zinc-200 disabled:opacity-50"
-                >
-                  <RefreshCw className="h-3 w-3" />
-                </button>
-              </div>
-            </div>
-            {models.length > 0 ? (
-              <select
-                value={draft.model}
-                onChange={(e) => setDraft((d) => ({ ...d, model: e.target.value }))}
-                className={`${inputClass} appearance-none`}
-              >
-                {models.map((m) => (
-                  <option key={m} value={m} className="bg-[#0A0A0B]">
-                    {m}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                value={draft.model}
-                onChange={(e) => setDraft((d) => ({ ...d, model: e.target.value }))}
-                placeholder="e.g. openai/gpt-4o-mini or llama3.2"
-                spellCheck={false}
-                className={inputClass}
-              />
-            )}
-            {status && <p className="mt-2 text-[11px] text-zinc-500">{status}</p>}
-          </div>
-        </div>
-
-        <div className="flex justify-end gap-2 border-t border-white/10 px-5 py-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg px-3 py-1.5 text-[12px] text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={save}
-            className="rounded-lg bg-zinc-100 px-3 py-1.5 text-[12px] font-medium text-[#0A0A0B] hover:bg-white"
-          >
-            Save
-          </button>
-        </div>
+          </>
+        )}
       </div>
     </div>
   );
