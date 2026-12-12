@@ -1,12 +1,21 @@
-import openai from "@lobehub/icons-static-svg/icons/openai.svg";
-import claude from "@lobehub/icons-static-svg/icons/claude.svg";
-import gemini from "@lobehub/icons-static-svg/icons/gemini.svg";
-import grok from "@lobehub/icons-static-svg/icons/grok.svg";
-import openrouter from "@lobehub/icons-static-svg/icons/openrouter.svg";
-import ollama from "@lobehub/icons-static-svg/icons/ollama.svg";
+import openai from "../assets/logos/openai.svg?raw";
+import claude from "../assets/logos/claude.svg?raw";
+import gemini from "../assets/logos/gemini.svg?raw";
+import grok from "../assets/logos/grok.svg?raw";
+import openrouter from "../assets/logos/openrouter.svg?raw";
+import ollama from "../assets/logos/ollama.svg?raw";
 import type { Account } from "../lib/accounts";
 
 const logos: Record<string, string> = { openai, anthropic: claude, gemini, xai: grok, openrouter, local: ollama };
+
+function mono(svg: string, size: number): string {
+  return svg
+    .replace(/<title>.*?<\/title>/g, "")
+    .replace(/fill="(?!none)[^"]*"/g, 'fill="currentColor"')
+    .replace(/<svg([^>]*?)\swidth="[^"]*"/, "<svg$1")
+    .replace(/<svg([^>]*?)\sheight="[^"]*"/, "<svg$1")
+    .replace("<svg", `<svg width="${size}" height="${size}"`);
+}
 
 export function providerKey(account: Account | null): string {
   if (!account) return "local";
@@ -15,20 +24,14 @@ export function providerKey(account: Account | null): string {
 }
 
 export function ProviderLogo({ account, size = 14, className = "" }: { account: Account | null; size?: number; className?: string }) {
-  const src = logos[providerKey(account)] ?? ollama;
-  return (
-    <span
-      aria-hidden
-      className={`inline-block shrink-0 bg-current ${className}`}
-      style={{ width: size, height: size, WebkitMask: `url(${src}) center / contain no-repeat`, mask: `url(${src}) center / contain no-repeat` }}
-    />
-  );
+  const svg = logos[providerKey(account)] ?? ollama;
+  return <span aria-hidden className={`inline-flex shrink-0 items-center justify-center ${className}`} style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: mono(svg, size) }} />;
 }
 
 export default function ModelIcon({ account, size = 26 }: { account: Account | null; size?: number }) {
   return (
     <span style={{ width: size, height: size }} className="flex shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-zinc-100">
-      <ProviderLogo account={account} size={Math.round(size * 0.55)} />
+      <ProviderLogo account={account} size={Math.round(size * 0.58)} />
     </span>
   );
 }
