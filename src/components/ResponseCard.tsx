@@ -49,34 +49,32 @@ interface ResponseCardProps {
 
 export default function ResponseCard({ text, streaming, error }: ResponseCardProps) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03]">
-      <div className="flex items-center justify-between border-b border-white/10 px-4 py-2">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-          {streaming ? "Responding" : error ? "Error" : "Response"}
-        </span>
-        {text && !streaming && <CopyButton text={text} label="Copy" />}
-      </div>
-      <div className="space-y-3 px-4 py-3 text-[13px] leading-relaxed text-zinc-200">
-        {parse(text).map((segment, index) =>
-          segment.type === "code" ? (
-            <div key={index} className="overflow-hidden rounded-lg border border-white/10 bg-black/40">
-              <div className="flex items-center justify-between border-b border-white/5 px-3 py-1">
-                <span className="text-[10px] uppercase tracking-wider text-zinc-600">{segment.lang || "code"}</span>
-                <CopyButton text={segment.content} label="Copy" />
-              </div>
-              <pre className="overflow-x-auto px-3 py-2 font-mono text-[12px] text-zinc-300">
-                <code>{segment.content}</code>
-              </pre>
+    <div className="group space-y-3 text-[13.5px] leading-relaxed text-zinc-200">
+      {parse(text).map((segment, index) =>
+        segment.type === "code" ? (
+          <div key={index} className="overflow-hidden rounded-xl bg-black/40">
+            <div className="flex items-center justify-between px-3 py-1">
+              <span className="text-[10px] uppercase tracking-wider text-zinc-600">{segment.lang || "code"}</span>
+              <CopyButton text={segment.content} label="Copy" />
             </div>
-          ) : (
-            <p key={index} className="whitespace-pre-wrap select-text">
-              {segment.content}
-            </p>
-          ),
-        )}
-        {streaming && <span className="inline-block h-3.5 w-1.5 animate-pulse bg-zinc-400 align-middle" />}
-        {error && <p className="text-zinc-400">{error}</p>}
-      </div>
+            <pre className="overflow-x-auto px-3 pb-2.5 font-mono text-[12px] text-zinc-300">
+              <code>{segment.content}</code>
+            </pre>
+          </div>
+        ) : (
+          <p key={index} className="select-text whitespace-pre-wrap">
+            {segment.content}
+          </p>
+        ),
+      )}
+      {streaming && !text && <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-zinc-400" />}
+      {streaming && text && <span className="inline-block h-3.5 w-1 animate-pulse bg-zinc-400 align-middle" />}
+      {error && <p className="rounded-xl bg-white/[0.04] px-3 py-2 text-[12px] text-zinc-400">{error}</p>}
+      {text && !streaming && (
+        <div className="opacity-0 transition-opacity group-hover:opacity-100">
+          <CopyButton text={text} label="Copy" />
+        </div>
+      )}
     </div>
   );
 }

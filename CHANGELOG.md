@@ -25,6 +25,7 @@ All notable changes to Mistbar are documented here. The format follows [Keep a C
 - Generic OAuth PKCE backend (free local port, `state` verification) with browser sign-in for OpenRouter and Google Gemini, including token refresh
 - API key accounts for OpenRouter, Gemini, Anthropic Claude (native SSE streaming), OpenAI and xAI Grok, with optional Base URL
 - Account switcher in the status bar
+- System acrylic / vibrancy window glass, conversation thread with cleared input after sending, model picker per account, simpler macOS-style layout
 - Claude Code and Codex CLI accounts: Mistbar runs the official CLI (no tools, read-only sandbox) and streams its output, so you sign in with your own Claude or ChatGPT account inside the official tool
 - Mistbar downloads the Claude Code and Codex CLI into its own folder, gives each account a separate config directory (multiple accounts per provider), opens the official sign-in and shows the signed-in email
 - Local AI detection for LM Studio (`:1234`) and Ollama (`:11434`) with one-click model selection

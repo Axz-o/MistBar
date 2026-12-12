@@ -68,6 +68,13 @@ pub fn run() {
         .setup(move |app| {
             app.global_shortcut().register(toggle_shortcut)?;
 
+            if let Some(window) = app.get_webview_window("main") {
+                #[cfg(target_os = "windows")]
+                let _ = window_vibrancy::apply_acrylic(&window, Some((10, 10, 11, 160)));
+                #[cfg(target_os = "macos")]
+                let _ = window_vibrancy::apply_vibrancy(&window, window_vibrancy::NSVisualEffectMaterial::HudWindow, None, Some(16.0));
+            }
+
             let show_item = MenuItem::with_id(app, "show", "Show Mistbar", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
