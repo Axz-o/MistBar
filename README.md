@@ -47,6 +47,7 @@ Most AI tools are trapped inside a browser tab. Mistbar puts a clean, blurred co
 | **Multi-Account** | Connect up to 20 accounts (OpenRouter, Google Gemini, Anthropic Claude, OpenAI, xAI Grok, Local AI) and switch between them from the status bar. |
 | **Browser Sign-in** | OAuth PKCE in your browser for OpenRouter and Google Gemini (with your own Google Client ID), via a temporary local callback port. |
 | **API Keys** | Paste a key for any supported provider, with optional custom Base URL. Native Anthropic streaming included. |
+| **Claude Code / Codex** | Use your Claude or ChatGPT subscription through the official CLI installed on your computer (like OpenBot). You sign in inside the official tool; Mistbar runs it without file or shell tools. |
 | **Local AI** | Detects running LM Studio (`:1234`) and Ollama (`:11434`) models and lets you pick one with a click. |
 | **Live Streaming** | Responses stream in real time into a monochrome card, with `Copy` for the whole answer and for every code block. |
 | **Quick Actions** | One-click presets for common tasks fill the command bar. |
@@ -97,7 +98,7 @@ npm run tauri dev
 
 ### 3. Connect a Model
 
-Press `Alt + Space`, then `Ctrl + ,`, click **Add account**, pick a provider and use **Browser Sign-in**, **API Key** or **Detect local models**. Claude, ChatGPT and Grok have no public third-party OAuth, so they connect with an API key.
+Press `Alt + Space`, then `Ctrl + ,`, click **Add account**, pick a provider and use **Browser Sign-in**, **API Key** or **Detect local models**. Claude and ChatGPT can also use the official Claude Code or Codex CLI signed in with your own account.
 
 ---
 

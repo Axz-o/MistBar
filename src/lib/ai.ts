@@ -1,4 +1,45 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getProviderInfo, type Account } from "./accounts";
+
+export interface CliInfo {
+  kind: "claude" | "codex";
+  installed: boolean;
+  version: string;
+}
+
+export function cliStatus(): Promise<CliInfo[]> {
+  return invoke<CliInfo[]>("cli_status");
+}
+
+export function cliLogin(kind: "claude" | "codex"): Promise<void> {
+  return invoke("cli_login", { kind });
+}
+
+async function streamCli(account: Account, prompt: string, onToken: (t: string) => void, signal: AbortSignal): Promise<void> {
+  const runId = crypto.randomUUID();
+  const model = account.selectedModel && account.selectedModel !== "default" ? account.selectedModel : null;
+  const unChunk = await listen<{ run_id: string; text: string }>("mistbar://cli-chunk", (e) => {
+    if (e.payload.run_id === runId && !signal.aborted) onToken(e.payload.text);
+  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const unDone = listen<{ run_id: string; error: string | null }>("mistbar://cli-done", (e) => {
+        if (e.payload.run_id !== runId) return;
+        unDone.then((fn) => fn());
+        if (e.payload.error) reject(new Error(e.payload.error));
+        else resolve();
+      });
+      signal.addEventListener("abort", () => {
+        unDone.then((fn) => fn());
+        reject(new DOMException("Aborted", "AbortError"));
+      });
+      unDone.then(() => invoke("cli_run", { kind: account.cliKind, prompt: `${SYSTEM_PROMPT}\n\n${prompt}`, model, runId }).catch(reject));
+    });
+  } finally {
+    unChunk();
+  }
+}
 
 const SYSTEM_PROMPT =
   "You are Mistbar, a concise desktop assistant. Answer clearly and briefly. Never claim to have modified files or performed web actions.";
@@ -104,6 +145,8 @@ export async function streamChat(
   onToken: (token: string) => void,
   signal: AbortSignal,
 ): Promise<void> {
+  if (account.authType === "cli") return streamCli(account, prompt, onToken, signal);
+
   const style = getProviderInfo(account.provider).apiStyle;
 
   if (style === "anthropic") {

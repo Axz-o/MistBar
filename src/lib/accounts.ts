@@ -1,7 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export type ProviderId = "openrouter" | "gemini" | "anthropic" | "openai" | "xai" | "local";
-export type AuthType = "oauth" | "apikey" | "local";
+export type AuthType = "oauth" | "apikey" | "local" | "cli";
+export type CliKind = "claude" | "codex";
 export type ApiStyle = "openai" | "anthropic";
 
 export interface ProviderInfo {
@@ -85,6 +86,7 @@ export interface Account {
   refreshToken?: string;
   expiresAt?: number;
   clientId?: string;
+  cliKind?: CliKind;
   baseUrl: string;
   selectedModel: string;
 }
@@ -139,7 +141,7 @@ export function activeAccount(state: AccountsState): Account | null {
 
 export function isReady(account: Account | null): boolean {
   if (!account || !account.selectedModel.trim()) return false;
-  if (account.authType === "local") return true;
+  if (account.authType === "local" || account.authType === "cli") return true;
   return Boolean(account.apiKey?.trim() || account.accessToken?.trim());
 }
 
@@ -153,6 +155,18 @@ export function createApiKeyAccount(provider: ProviderId, apiKey: string, baseUr
     apiKey: apiKey.trim(),
     baseUrl: baseUrl?.trim() || info.baseUrl,
     selectedModel: info.defaultModel,
+  };
+}
+
+export function createCliAccount(kind: CliKind): Account {
+  return {
+    id: newId(),
+    provider: kind === "claude" ? "anthropic" : "openai",
+    label: kind === "claude" ? "Claude Code · your Claude account" : "Codex · your ChatGPT account",
+    authType: "cli",
+    cliKind: kind,
+    baseUrl: "",
+    selectedModel: "default",
   };
 }
 

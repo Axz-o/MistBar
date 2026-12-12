@@ -1,3 +1,4 @@
+mod cli;
 mod oauth;
 
 use tauri::{
@@ -98,7 +99,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![hide_window, resize_window, oauth::oauth_pkce])
+        .invoke_handler(tauri::generate_handler![hide_window, resize_window, oauth::oauth_pkce, cli::cli_status, cli::cli_run, cli::cli_login])
         .run(tauri::generate_context!())
         .expect("error while running Mistbar");
 }

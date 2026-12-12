@@ -14,7 +14,8 @@ import {
   type AccountsState,
   type ProviderId,
 } from "../lib/accounts";
-import { detectLocalModels, listAccountModels, type LocalModels } from "../lib/ai";
+import { cliLogin, cliStatus, detectLocalModels, listAccountModels, type CliInfo, type LocalModels } from "../lib/ai";
+import { createCliAccount } from "../lib/accounts";
 
 interface SettingsModalProps {
   state: AccountsState;
@@ -40,6 +41,14 @@ export default function SettingsModal({ state, onChange, onClose }: SettingsModa
   const [status, setStatus] = useState("");
   const [local, setLocal] = useState<LocalModels[]>([]);
   const [models, setModels] = useState<Record<string, string[]>>({});
+  const [clis, setClis] = useState<CliInfo[]>([]);
+
+  useEffect(() => {
+    cliStatus().then(setClis).catch(() => setClis([]));
+  }, []);
+
+  const cliKind = provider === "anthropic" ? "claude" : provider === "openai" ? "codex" : null;
+  const cli = clis.find((c) => c.kind === cliKind);
 
   const info = getProviderInfo(provider);
   const full = state.accounts.length >= MAX_ACCOUNTS;
@@ -95,7 +104,7 @@ export default function SettingsModal({ state, onChange, onClose }: SettingsModa
 
   const pickProvider = (id: ProviderId) => {
     setProvider(id);
-    setTab(getProviderInfo(id).oauth || id === "local" ? "browser" : "apikey");
+    setTab(getProviderInfo(id).oauth || id === "local" || id === "anthropic" || id === "openai" ? "browser" : "apikey");
     setStatus("");
     setLocal([]);
     setView("add");
@@ -316,7 +325,51 @@ export default function SettingsModal({ state, onChange, onClose }: SettingsModa
                     ))}
                   </div>
 
-                  {tab === "browser" ? (
+                  {tab === "browser" && cliKind ? (
+                    <div className="space-y-3">
+                      <p className="text-[11px] leading-relaxed text-zinc-500">
+                        Uses the official {cliKind === "claude" ? "Claude Code" : "Codex"} CLI installed on this computer. You sign in with your{" "}
+                        {cliKind === "claude" ? "Claude" : "ChatGPT"} account inside that tool; Mistbar never sees your password or tokens. Runs without file or shell tools.
+                      </p>
+                      <div className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-[12px]">
+                        <span className={`h-1.5 w-1.5 rounded-full ${cli?.installed ? "bg-emerald-400" : "bg-zinc-600"}`} />
+                        <span className="text-zinc-300">
+                          {cli?.installed ? `${cliKind} ${cli.version}` : `${cliKind} not found in PATH`}
+                        </span>
+                      </div>
+                      {cli?.installed ? (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => cliLogin(cliKind).catch((e) => setStatus(String(e)))}
+                            className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-[12px] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+                          >
+                            <LogIn className="h-3.5 w-3.5" />
+                            Sign in
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => addAccount(createCliAccount(cliKind))}
+                            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-[12px] font-medium text-[#0A0A0B] hover:bg-white"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            Use {cliKind === "claude" ? "Claude Code" : "Codex"}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openUrl(cliKind === "claude" ? "https://code.claude.com/docs/en/setup" : "https://github.com/openai/codex")
+                          }
+                          className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-2.5 text-[13px] text-zinc-100 hover:border-white/25"
+                        >
+                          <ExternalLink className="h-4 w-4" strokeWidth={1.75} />
+                          Install {cliKind === "claude" ? "Claude Code" : "Codex"}
+                        </button>
+                      )}
+                    </div>
+                  ) : tab === "browser" ? (
                     <div className="space-y-3">
                       {provider === "gemini" && (
                         <div>
