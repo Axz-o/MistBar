@@ -353,13 +353,15 @@ export default function SettingsModal({ state, onChange, onClose }: SettingsModa
                           onClick={() =>
                             run(async () => {
                               const account = createCliAccount(cliKind);
-                              addAccount(account);
                               setStatus("Waiting for sign-in in your browser...");
                               await cliLogin(cliKind, account.id);
                               const s = await cliAccountStatus(cliKind, account.id);
+                              if (!s.logged_in) {
+                                cliRemoveAccount(account.id).catch(() => {});
+                                throw new Error("Sign-in was not completed.");
+                              }
                               const name = cliKind === "claude" ? "Claude" : "ChatGPT";
-                              updateAccount(account.id, { label: s.logged_in ? `${name} · ${s.email || "signed in"}` : `${name} · not signed in` });
-                              setStatus(s.logged_in ? "Signed in" : "Sign-in was not completed.");
+                              addAccount({ ...account, label: `${name} · ${s.email || "signed in"}` });
                             })
                           }
                           className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2.5 text-[12px] font-medium text-[#0A0A0B] hover:bg-white disabled:opacity-50"
