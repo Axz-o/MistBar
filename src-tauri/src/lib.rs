@@ -4,7 +4,7 @@ mod oauth;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, LogicalSize, Manager, WebviewWindow,
+    AppHandle, Emitter, Manager, WebviewWindow,
 };
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -12,9 +12,42 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window("main")
 }
 
+fn fit_to_monitor(window: &WebviewWindow) {
+    let monitor = window
+        .cursor_position()
+        .ok()
+        .and_then(|p| window.monitor_from_point(p.x, p.y).ok().flatten())
+        .or_else(|| window.current_monitor().ok().flatten())
+        .or_else(|| window.primary_monitor().ok().flatten());
+    if let Some(m) = monitor {
+        let _ = window.set_position(*m.position());
+        let _ = window.set_size(*m.size());
+    }
+}
+
+fn apply_backdrop(window: &WebviewWindow, enabled: bool) {
+    #[cfg(target_os = "windows")]
+    {
+        if enabled {
+            let _ = window_vibrancy::apply_acrylic(window, Some((8, 8, 9, 90)));
+        } else {
+            let _ = window_vibrancy::clear_acrylic(window);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if enabled {
+            let _ = window_vibrancy::apply_vibrancy(window, window_vibrancy::NSVisualEffectMaterial::HudWindow, None, None);
+        } else {
+            let _ = window_vibrancy::clear_vibrancy(window);
+        }
+    }
+    let _ = (window, enabled);
+}
+
 fn show_overlay(app: &AppHandle) {
     if let Some(window) = main_window(app) {
-        let _ = window.center();
+        fit_to_monitor(&window);
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -44,9 +77,12 @@ fn hide_window(app: AppHandle) {
 }
 
 #[tauri::command]
-fn resize_window(app: AppHandle, height: f64) {
+fn resize_window(_app: AppHandle, _height: f64) {}
+
+#[tauri::command]
+fn set_backdrop(app: AppHandle, enabled: bool) {
     if let Some(window) = main_window(&app) {
-        let _ = window.set_size(LogicalSize::new(680.0, height.clamp(200.0, 720.0)));
+        apply_backdrop(&window, enabled);
     }
 }
 
@@ -69,10 +105,8 @@ pub fn run() {
             app.global_shortcut().register(toggle_shortcut)?;
 
             if let Some(window) = app.get_webview_window("main") {
-                #[cfg(target_os = "windows")]
-                let _ = window_vibrancy::apply_acrylic(&window, Some((10, 10, 11, 160)));
-                #[cfg(target_os = "macos")]
-                let _ = window_vibrancy::apply_vibrancy(&window, window_vibrancy::NSVisualEffectMaterial::HudWindow, None, Some(16.0));
+                fit_to_monitor(&window);
+                apply_backdrop(&window, true);
             }
 
             let show_item = MenuItem::with_id(app, "show", "Show Mistbar", true, None::<&str>)?;
@@ -106,7 +140,18 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![hide_window, resize_window, oauth::oauth_pkce, cli::cli_status, cli::cli_run, cli::cli_login, cli::cli_install, cli::cli_account_status, cli::cli_remove_account])
+        .invoke_handler(tauri::generate_handler![
+            hide_window,
+            resize_window,
+            set_backdrop,
+            oauth::oauth_pkce,
+            cli::cli_status,
+            cli::cli_run,
+            cli::cli_login,
+            cli::cli_install,
+            cli::cli_account_status,
+            cli::cli_remove_account
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Mistbar");
 }

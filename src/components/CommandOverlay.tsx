@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, Check, ChevronDown, Plus, Settings, Sparkles } from "lucide-react";
 import { presets, type Preset } from "../skills/presets";
-import { hideWindow, onWindowShown, resizeWindow } from "../lib/window";
+import { hideWindow, onWindowShown } from "../lib/window";
 import { streamChat } from "../lib/ai";
 import { modelLabel, modelsFor } from "../lib/models";
 import {
@@ -12,6 +12,7 @@ import {
   saveAccounts,
   type AccountsState,
 } from "../lib/accounts";
+import { applyBackdrop, loadPreferences, savePreferences, type Preferences } from "../lib/preferences";
 import SettingsModal from "./SettingsModal";
 import ResponseCard from "./ResponseCard";
 
@@ -40,6 +41,9 @@ export default function CommandOverlay() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [streaming, setStreaming] = useState(false);
+  const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [openKey, setOpenKey] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -66,8 +70,14 @@ export default function CommandOverlay() {
   }, [focusInput]);
 
   useEffect(() => {
-    resizeWindow(hasRun || settingsOpen ? EXPANDED_HEIGHT : BASE_HEIGHT).catch(() => {});
-  }, [hasRun, settingsOpen]);
+    applyBackdrop(prefs.screenBlur).catch(() => {});
+  }, [prefs.screenBlur]);
+
+  const updatePrefs = (next: Preferences) => {
+    savePreferences(next);
+    setPrefs(next);
+    if (!next.draggable) setOffset({ x: 0, y: 0 });
+  };
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
@@ -76,7 +86,10 @@ export default function CommandOverlay() {
   useEffect(() => {
     focusInput();
     window.addEventListener("focus", focusInput);
-    const unlisten = onWindowShown(focusInput);
+    const unlisten = onWindowShown(() => {
+      setOpenKey((k) => k + 1);
+      focusInput();
+    });
     return () => {
       window.removeEventListener("focus", focusInput);
       unlisten.then((fn) => fn());
@@ -152,9 +165,35 @@ export default function CommandOverlay() {
     focusInput();
   };
 
+  const startDrag = (event: React.PointerEvent) => {
+    if (!prefs.draggable || (event.target as HTMLElement).closest("input,button")) return;
+    const startX = event.clientX - offset.x;
+    const startY = event.clientY - offset.y;
+    const move = (e: PointerEvent) => setOffset({ x: e.clientX - startX, y: e.clientY - startY });
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   return (
-    <div className="flex h-full w-full items-center justify-center p-3">
-      <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[22px] border border-white/[0.08] bg-[#0A0A0B]/55 shadow-2xl shadow-black/40">
+    <div
+      key={openKey}
+      onMouseDown={(e) => e.target === e.currentTarget && hideWindow()}
+      className={`flex h-full w-full items-center justify-center ${prefs.screenBlur ? "bg-black/30" : ""} ${prefs.animations ? "animate-fade" : "no-motion"}`}
+    >
+      <div
+        onPointerDown={startDrag}
+        style={{
+          width: 680,
+          height: hasRun || settingsOpen ? EXPANDED_HEIGHT : BASE_HEIGHT,
+          transform: `translate(${offset.x}px, ${offset.y}px)`,
+          transition: prefs.animations ? "height 220ms cubic-bezier(0.2,0.9,0.3,1)" : undefined,
+        }}
+        className={`relative flex flex-col overflow-hidden rounded-[22px] border border-white/[0.1] bg-[#111113]/80 shadow-2xl shadow-black/60 backdrop-blur-2xl ${prefs.animations ? "animate-pop" : ""} ${prefs.draggable ? "cursor-default" : ""}`}
+      >
         <form onSubmit={onSubmit} className="flex items-center gap-3 px-5 pb-3 pt-4">
           <Sparkles className="h-[18px] w-[18px] shrink-0 text-zinc-400" strokeWidth={1.75} />
           <input
@@ -287,6 +326,8 @@ export default function CommandOverlay() {
         {settingsOpen && (
           <SettingsModal
             state={accounts}
+            prefs={prefs}
+            onPrefsChange={updatePrefs}
             onChange={setAccounts}
             onClose={() => {
               setSettingsOpen(false);
