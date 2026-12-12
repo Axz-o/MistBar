@@ -47,16 +47,17 @@ let _ = window_vibrancy::clear_acrylic(window);
 }
 
 fn show_overlay(app: &AppHandle) {
-    if let Some(window) = main_window(app) {
-        if let Ok(p) = window.cursor_position() {
-            backdrop::capture(app, p.x as i32, p.y as i32);
-        }
+    let Some(window) = main_window(app) else { return };
+    let pos = window.cursor_position().ok();
+    std::thread::spawn(move || {
+        let shot = pos.and_then(|p| backdrop::capture(p.x as i32, p.y as i32));
         fit_to_monitor(&window);
+        let _ = window.emit("mistbar://shown", shot);
+        std::thread::sleep(std::time::Duration::from_millis(40));
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
-        let _ = window.emit("mistbar://shown", ());
-    }
+    });
 }
 
 fn hide_overlay(app: &AppHandle) {
@@ -105,7 +106,6 @@ pub fn run() {
                 })
                 .build(),
         )
-        .manage(backdrop::Backdrop::default())
         .setup(move |app| {
             app.global_shortcut().register(toggle_shortcut)?;
 
@@ -149,7 +149,6 @@ pub fn run() {
             hide_window,
             resize_window,
             set_backdrop,
-            backdrop::get_backdrop,
             oauth::oauth_pkce,
             cli::cli_status,
             cli::cli_run,

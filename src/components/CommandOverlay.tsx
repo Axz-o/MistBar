@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
 import { ArrowUp, Check, ChevronDown, Plus, Settings, Sparkles } from "lucide-react";
 import { presets, type Preset } from "../skills/presets";
 import { hideWindow, onWindowShown } from "../lib/window";
@@ -46,10 +45,6 @@ export default function CommandOverlay() {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [openKey, setOpenKey] = useState(0);
   const [shot, setShot] = useState<string | null>(null);
-
-  const loadShot = useCallback(() => {
-    invoke<string | null>("get_backdrop").then(setShot).catch(() => setShot(null));
-  }, []);
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -92,16 +87,16 @@ export default function CommandOverlay() {
   useEffect(() => {
     focusInput();
     window.addEventListener("focus", focusInput);
-    const unlisten = onWindowShown(() => {
+    const unlisten = onWindowShown((s) => {
+      setShot(s);
       setOpenKey((k) => k + 1);
-      loadShot();
       focusInput();
     });
     return () => {
       window.removeEventListener("focus", focusInput);
       unlisten.then((fn) => fn());
     };
-  }, [focusInput, loadShot]);
+  }, [focusInput]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

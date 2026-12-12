@@ -9,6 +9,6 @@ export function resizeWindow(height: number): Promise<void> {
   return invoke("resize_window", { height });
 }
 
-export function onWindowShown(handler: () => void): Promise<UnlistenFn> {
-  return listen("mistbar://shown", handler);
+export function onWindowShown(handler: (shot: string | null) => void): Promise<UnlistenFn> {
+  return listen<string | null>("mistbar://shown", (e) => handler(e.payload));
 }
