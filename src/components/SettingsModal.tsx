@@ -172,8 +172,8 @@ export default function SettingsModal({ state, prefs, onPrefsChange, onChange, o
   );
 
   return (
-    <div className={`flex w-[400px] shrink-0 flex-col overflow-hidden rounded-[22px] border border-white/[0.1] bg-[#111113]/85 shadow-2xl shadow-black/60 backdrop-blur-2xl ${prefs.animations ? "animate-slide" : ""}`}>
-      <div className="flex items-center gap-1 border-b border-white/[0.06] px-3 py-2.5">
+    <div className={`flex w-[400px] shrink-0 flex-col overflow-hidden rounded-[28px] bg-[#1a1a1c]/90 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_30px_80px_-20px_rgba(0,0,0,0.75)] ${prefs.animations ? "animate-slide" : ""}`}>
+      <div className="flex items-center gap-1 px-3 py-2.5">
         {([["providers", "Providers"], ["appearance", "Appearance"], ["profile", "Profile"]] as const).map(([id, label]) => (
           <button key={id} type="button" onClick={() => setSettingsTab(id)} className={`rounded-lg px-3 py-1.5 text-[12px] transition-colors ${settingsTab === id ? "bg-white/[0.1] text-zinc-100" : "text-zinc-500 hover:text-zinc-300"}`}>
             {label}

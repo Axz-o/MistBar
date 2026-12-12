@@ -192,7 +192,7 @@ export default function CommandOverlay() {
       className={`flex h-full w-full items-center justify-center relative ${prefs.animations ? "animate-fade" : "no-motion"}`}
     >
       {prefs.screenBlur && shot && (
-        <img src={shot} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover ${prefs.animations ? "animate-fade" : ""}`} style={{ filter: "blur(28px) brightness(0.55) saturate(1.2)" }} />
+        <img src={shot} alt="" draggable={false} className={`pointer-events-none absolute -inset-[80px] h-[calc(100%+160px)] w-[calc(100%+160px)] max-w-none object-cover ${prefs.animations ? "animate-fade" : ""}`} style={{ filter: "blur(28px) brightness(0.55) saturate(1.2)" }} />
       )}
       {prefs.screenBlur && <div className="pointer-events-none absolute inset-0 bg-black/25" />}
       <div
@@ -203,7 +203,7 @@ export default function CommandOverlay() {
           transform: `translate(${offset.x}px, ${offset.y}px)`,
           transition: prefs.animations ? "height 220ms cubic-bezier(0.2,0.9,0.3,1)" : undefined,
         }}
-        className={`relative flex flex-col overflow-hidden rounded-[22px] border border-white/[0.1] bg-[#111113]/80 shadow-2xl shadow-black/60 backdrop-blur-2xl ${prefs.animations ? "animate-pop" : ""} ${prefs.draggable ? "cursor-default" : ""}`}
+        className={`relative flex flex-col overflow-hidden rounded-[28px] bg-[#1a1a1c]/90 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_30px_80px_-20px_rgba(0,0,0,0.75)] ${prefs.animations ? "animate-pop" : ""} ${prefs.draggable ? "cursor-default" : ""}`}
       >
         {onboarding && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-[#111113] px-10 text-center">
@@ -244,8 +244,7 @@ export default function CommandOverlay() {
           </button>
         </form>
 
-        <div className="mx-5 h-px bg-white/[0.06]" />
-
+        
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4">
           {hasRun ? (
             <div className="space-y-5">
