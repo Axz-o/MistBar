@@ -5,6 +5,7 @@ import { getProviderInfo, type Account } from "./accounts";
 export interface CliInfo {
   kind: "claude" | "codex";
   installed: boolean;
+  managed: boolean;
   version: string;
 }
 
@@ -12,8 +13,25 @@ export function cliStatus(): Promise<CliInfo[]> {
   return invoke<CliInfo[]>("cli_status");
 }
 
-export function cliLogin(kind: "claude" | "codex"): Promise<void> {
-  return invoke("cli_login", { kind });
+export function cliLogin(kind: "claude" | "codex", accountId: string): Promise<void> {
+  return invoke("cli_login", { kind, accountId });
+}
+
+export function cliInstall(kind: "claude" | "codex"): Promise<string> {
+  return invoke<string>("cli_install", { kind });
+}
+
+export interface CliAccountStatus {
+  logged_in: boolean;
+  email: string;
+}
+
+export function cliAccountStatus(kind: "claude" | "codex", accountId: string): Promise<CliAccountStatus> {
+  return invoke<CliAccountStatus>("cli_account_status", { kind, accountId });
+}
+
+export function cliRemoveAccount(accountId: string): Promise<void> {
+  return invoke("cli_remove_account", { accountId });
 }
 
 async function streamCli(account: Account, prompt: string, onToken: (t: string) => void, signal: AbortSignal): Promise<void> {
@@ -34,7 +52,7 @@ async function streamCli(account: Account, prompt: string, onToken: (t: string) 
         unDone.then((fn) => fn());
         reject(new DOMException("Aborted", "AbortError"));
       });
-      unDone.then(() => invoke("cli_run", { kind: account.cliKind, prompt: `${SYSTEM_PROMPT}\n\n${prompt}`, model, runId }).catch(reject));
+      unDone.then(() => invoke("cli_run", { kind: account.cliKind, accountId: account.id, prompt: `${SYSTEM_PROMPT}\n\n${prompt}`, model, runId }).catch(reject));
     });
   } finally {
     unChunk();

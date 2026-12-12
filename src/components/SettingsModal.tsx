@@ -14,7 +14,7 @@ import {
   type AccountsState,
   type ProviderId,
 } from "../lib/accounts";
-import { cliLogin, cliStatus, detectLocalModels, listAccountModels, type CliInfo, type LocalModels } from "../lib/ai";
+import { cliAccountStatus, cliInstall, cliLogin, cliRemoveAccount, cliStatus, detectLocalModels, listAccountModels, type CliInfo, type LocalModels } from "../lib/ai";
 import { createCliAccount } from "../lib/accounts";
 
 interface SettingsModalProps {
@@ -86,6 +86,8 @@ export default function SettingsModal({ state, onChange, onClose }: SettingsModa
     commit({ ...state, accounts: state.accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)) });
 
   const removeAccount = (id: string) => {
+    const target = state.accounts.find((a) => a.id === id);
+    if (target?.authType === "cli") cliRemoveAccount(id).catch(() => {});
     const accounts = state.accounts.filter((a) => a.id !== id);
     commit({ accounts, activeId: state.activeId === id ? (accounts[0]?.id ?? null) : state.activeId });
   };
@@ -140,6 +142,13 @@ export default function SettingsModal({ state, onChange, onClose }: SettingsModa
 
   const loadModels = (account: Account) =>
     run(async () => {
+      if (account.authType === "cli" && account.cliKind) {
+        const s = await cliAccountStatus(account.cliKind, account.id);
+        const name = account.cliKind === "claude" ? "Claude" : "ChatGPT";
+        updateAccount(account.id, { label: s.logged_in ? `${name} · ${s.email || "signed in"}` : `${name} · not signed in` });
+        setStatus(s.logged_in ? "Signed in" : "Not signed in yet. Use Sign in again or finish in the terminal.");
+        return;
+      }
       const list = await listAccountModels(account);
       setModels((m) => ({ ...m, [account.id]: list }));
       setStatus(`${list.length} models available`);
@@ -338,34 +347,38 @@ export default function SettingsModal({ state, onChange, onClose }: SettingsModa
                         </span>
                       </div>
                       {cli?.installed ? (
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => cliLogin(cliKind).catch((e) => setStatus(String(e)))}
-                            className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-[12px] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
-                          >
-                            <LogIn className="h-3.5 w-3.5" />
-                            Sign in
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => addAccount(createCliAccount(cliKind))}
-                            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-[12px] font-medium text-[#0A0A0B] hover:bg-white"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                            Use {cliKind === "claude" ? "Claude Code" : "Codex"}
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            run(async () => {
+                              const account = createCliAccount(cliKind);
+                              addAccount(account);
+                              await cliLogin(cliKind, account.id);
+                              setStatus("Finish signing in in the opened terminal, then use the refresh button on the account.");
+                            })
+                          }
+                          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2.5 text-[12px] font-medium text-[#0A0A0B] hover:bg-white disabled:opacity-50"
+                        >
+                          <LogIn className="h-3.5 w-3.5" />
+                          Add account & sign in
+                        </button>
                       ) : (
                         <button
                           type="button"
+                          disabled={busy}
                           onClick={() =>
-                            openUrl(cliKind === "claude" ? "https://code.claude.com/docs/en/setup" : "https://github.com/openai/codex")
+                            run(async () => {
+                              setStatus(`Downloading ${cliKind === "claude" ? "Claude Code" : "Codex"}...`);
+                              const version = await cliInstall(cliKind);
+                              setClis(await cliStatus());
+                              setStatus(`Downloaded ${version}`);
+                            })
                           }
-                          className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-2.5 text-[13px] text-zinc-100 hover:border-white/25"
+                          className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-2.5 text-[13px] text-zinc-100 hover:border-white/25 disabled:opacity-50"
                         >
-                          <ExternalLink className="h-4 w-4" strokeWidth={1.75} />
-                          Install {cliKind === "claude" ? "Claude Code" : "Codex"}
+                          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" strokeWidth={1.75} />}
+                          Download {cliKind === "claude" ? "Claude Code" : "Codex"}
                         </button>
                       )}
                     </div>

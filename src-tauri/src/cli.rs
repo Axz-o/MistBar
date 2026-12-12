@@ -1,8 +1,9 @@
 use serde::Serialize;
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -14,7 +15,14 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 pub struct CliInfo {
     kind: String,
     installed: bool,
+    managed: bool,
     version: String,
+}
+
+#[derive(Serialize, Clone)]
+pub struct CliAccountStatus {
+    logged_in: bool,
+    email: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -29,51 +37,187 @@ struct CliDone {
     error: Option<String>,
 }
 
-fn binary(kind: &str) -> Result<&'static str, String> {
+struct Spec {
+    bin: &'static str,
+    package: &'static str,
+    config_env: &'static str,
+}
+
+fn spec(kind: &str) -> Result<Spec, String> {
     match kind {
-        "claude" => Ok("claude"),
-        "codex" => Ok("codex"),
+        "claude" => Ok(Spec { bin: "claude", package: "@anthropic-ai/claude-code", config_env: "CLAUDE_CONFIG_DIR" }),
+        "codex" => Ok(Spec { bin: "codex", package: "@openai/codex", config_env: "CODEX_HOME" }),
         _ => Err(format!("Unknown CLI: {}", kind)),
     }
 }
 
-fn command(bin: &str) -> Command {
+fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map_err(|e| e.to_string())
+}
+
+fn runtime_dir(app: &AppHandle, kind: &str) -> Result<PathBuf, String> {
+    Ok(data_dir(app)?.join("runtimes").join(kind))
+}
+
+fn account_dir(app: &AppHandle, account_id: &str) -> Result<PathBuf, String> {
+    if account_id.is_empty() || !account_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return Err("Invalid account id".into());
+    }
+    let dir = data_dir(app)?.join("accounts").join(account_id);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+fn managed_bin(app: &AppHandle, kind: &str) -> Option<PathBuf> {
+    let s = spec(kind).ok()?;
+    let name = if cfg!(windows) { format!("{}.cmd", s.bin) } else { s.bin.to_string() };
+    let path = runtime_dir(app, kind).ok()?.join("node_modules").join(".bin").join(name);
+    path.exists().then_some(path)
+}
+
+fn command(program: &str) -> Command {
     #[cfg(windows)]
     {
         let mut cmd = Command::new("cmd");
-        cmd.arg("/C").arg(bin).creation_flags(CREATE_NO_WINDOW);
+        cmd.arg("/C").arg(program).creation_flags(CREATE_NO_WINDOW);
         cmd
     }
     #[cfg(not(windows))]
     {
-        Command::new(bin)
+        Command::new(program)
     }
 }
 
+fn cli_command(app: &AppHandle, kind: &str, account_id: Option<&str>) -> Result<Command, String> {
+    let s = spec(kind)?;
+    let program = managed_bin(app, kind)
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|| s.bin.to_string());
+    let mut cmd = command(&program);
+    if let Some(id) = account_id {
+        cmd.env(s.config_env, account_dir(app, id)?);
+    }
+    Ok(cmd)
+}
+
+fn version_of(app: &AppHandle, kind: &str) -> Option<String> {
+    let out = cli_command(app, kind, None).ok()?.arg("--version").stdin(Stdio::null()).output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
 #[tauri::command]
-pub async fn cli_status() -> Vec<CliInfo> {
-    tauri::async_runtime::spawn_blocking(|| {
+pub async fn cli_status(app: AppHandle) -> Vec<CliInfo> {
+    tauri::async_runtime::spawn_blocking(move || {
         ["claude", "codex"]
             .iter()
             .map(|kind| {
-                let output = command(kind).arg("--version").stdin(Stdio::null()).output();
-                match output {
-                    Ok(out) if out.status.success() => CliInfo {
-                        kind: kind.to_string(),
-                        installed: true,
-                        version: String::from_utf8_lossy(&out.stdout).trim().to_string(),
-                    },
-                    _ => CliInfo {
-                        kind: kind.to_string(),
-                        installed: false,
-                        version: String::new(),
-                    },
+                let version = version_of(&app, kind);
+                CliInfo {
+                    kind: kind.to_string(),
+                    installed: version.is_some(),
+                    managed: managed_bin(&app, kind).is_some(),
+                    version: version.unwrap_or_default(),
                 }
             })
             .collect()
     })
     .await
     .unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn cli_install(app: AppHandle, kind: String) -> Result<String, String> {
+    let s = spec(&kind)?;
+    let dir = runtime_dir(&app, &kind)?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let package = format!("{}@latest", s.package);
+    tauri::async_runtime::spawn_blocking(move || {
+        let out = command("npm")
+            .args(["install", "--no-fund", "--no-audit", "--prefix"])
+            .arg(&dir)
+            .arg(&package)
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("npm not available: {}", e))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            return Err(err.chars().take(400).collect::<String>());
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    version_of(&app, &kind).ok_or_else(|| "Installed, but the CLI did not start".into())
+}
+
+#[tauri::command]
+pub async fn cli_account_status(app: AppHandle, kind: String, account_id: String) -> Result<CliAccountStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = cli_command(&app, &kind, Some(&account_id))?;
+        if kind == "claude" {
+            cmd.args(["auth", "status", "--json"]);
+        } else {
+            cmd.args(["login", "status"]);
+        }
+        let out = cmd.stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+        let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        if kind == "claude" {
+            let v: Value = serde_json::from_str(&String::from_utf8_lossy(&out.stdout)).unwrap_or(Value::Null);
+            let email = v["email"].as_str().or(v["account"]["email"].as_str()).or(v["emailAddress"].as_str());
+            return Ok(CliAccountStatus {
+                logged_in: v["loggedIn"] == true,
+                email: email.unwrap_or("").to_string(),
+            });
+        }
+        Ok(CliAccountStatus {
+            logged_in: out.status.success() && text.to_lowercase().contains("logged in"),
+            email: String::new(),
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn cli_login(app: AppHandle, kind: String, account_id: String) -> Result<(), String> {
+    let s = spec(&kind)?;
+    let program = managed_bin(&app, &kind)
+        .map(|p| format!("\"{}\"", p.to_string_lossy()))
+        .unwrap_or_else(|| s.bin.to_string());
+    let login = if kind == "claude" { format!("{} auth login", program) } else { format!("{} login", program) };
+    let dir = account_dir(&app, &account_id)?;
+    #[cfg(windows)]
+    {
+        Command::new("cmd")
+            .args(["/C", "start", "Mistbar sign-in", "cmd", "/K"])
+            .arg(&login)
+            .env(s.config_env, &dir)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let script = format!("{}='{}' {}", s.config_env, dir.to_string_lossy(), login.replace('"', "\\\""));
+        Command::new("osascript")
+            .args(["-e", &format!("tell application \"Terminal\" to do script \"{}\"", script)])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        Command::new("x-terminal-emulator")
+            .args(["-e", "sh", "-c", &login])
+            .env(s.config_env, &dir)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn cli_remove_account(app: AppHandle, account_id: String) -> Result<(), String> {
+    let dir = account_dir(&app, &account_id)?;
+    std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
 }
 
 fn extract_text(kind: &str, line: &str) -> Option<String> {
@@ -93,7 +237,8 @@ fn extract_text(kind: &str, line: &str) -> Option<String> {
 fn extract_error(kind: &str, line: &str) -> Option<String> {
     let value: Value = serde_json::from_str(line).ok()?;
     if kind == "claude" && value["type"] == "result" && value["is_error"] == true {
-        return Some(value["result"].as_str().unwrap_or("Claude Code error").to_string());
+        let msg = value["result"].as_str().unwrap_or("");
+        return Some(if msg.is_empty() { "Claude Code error. Is this account signed in?".into() } else { msg.to_string() });
     }
     if kind == "codex" && (value["type"] == "error" || value["type"] == "turn.failed") {
         let message = value["message"].as_str().or(value["error"]["message"].as_str());
@@ -106,12 +251,12 @@ fn extract_error(kind: &str, line: &str) -> Option<String> {
 pub async fn cli_run(
     app: AppHandle,
     kind: String,
+    account_id: String,
     prompt: String,
     model: Option<String>,
     run_id: String,
 ) -> Result<(), String> {
-    let bin = binary(&kind)?;
-    let mut cmd = command(bin);
+    let mut cmd = cli_command(&app, &kind, Some(&account_id))?;
     if kind == "claude" {
         cmd.args([
             "-p",
@@ -132,16 +277,14 @@ pub async fn cli_run(
     if kind == "codex" {
         cmd.arg("-");
     }
-    if let Some(dir) = std::env::temp_dir().to_str() {
-        cmd.current_dir(dir);
-    }
+    cmd.current_dir(std::env::temp_dir());
 
     let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("Could not start {}: {}", bin, e))?;
+        .map_err(|e| format!("Could not start {}: {}", kind, e))?;
 
     if let Some(mut stdin) = child.stdin.take() {
         stdin.write_all(prompt.as_bytes()).map_err(|e| e.to_string())?;
@@ -161,13 +304,9 @@ pub async fn cli_run(
         }
         let status = child.wait();
         if error.is_none() && !status.map(|s| s.success()).unwrap_or(false) {
-            let err_text: String = BufReader::new(stderr)
-                .lines()
-                .map_while(Result::ok)
-                .collect::<Vec<_>>()
-                .join("\n");
+            let err_text: String = BufReader::new(stderr).lines().map_while(Result::ok).collect::<Vec<_>>().join("\n");
             error = Some(if err_text.trim().is_empty() {
-                format!("{} exited with an error. Is it installed and signed in?", bin)
+                format!("{} exited with an error. Is this account signed in?", kind)
             } else {
                 err_text.chars().take(400).collect()
             });
@@ -175,34 +314,5 @@ pub async fn cli_run(
         let _ = app.emit("mistbar://cli-done", CliDone { run_id, error });
     });
 
-    Ok(())
-}
-
-#[tauri::command]
-pub fn cli_login(kind: String) -> Result<(), String> {
-    let bin = binary(&kind)?;
-    let login = if kind == "claude" { "claude" } else { "codex login" };
-    #[cfg(windows)]
-    {
-        Command::new("cmd")
-            .args(["/C", "start", "Mistbar sign-in", "cmd", "/K", login])
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(target_os = "macos")]
-    {
-        Command::new("osascript")
-            .args(["-e", &format!("tell application \"Terminal\" to do script \"{}\"", login)])
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        Command::new("x-terminal-emulator")
-            .args(["-e", login])
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    let _ = bin;
     Ok(())
 }

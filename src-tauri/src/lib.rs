@@ -99,7 +99,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![hide_window, resize_window, oauth::oauth_pkce, cli::cli_status, cli::cli_run, cli::cli_login])
+        .invoke_handler(tauri::generate_handler![hide_window, resize_window, oauth::oauth_pkce, cli::cli_status, cli::cli_run, cli::cli_login, cli::cli_install, cli::cli_account_status, cli::cli_remove_account])
         .run(tauri::generate_context!())
         .expect("error while running Mistbar");
 }
