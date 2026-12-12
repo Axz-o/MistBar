@@ -66,3 +66,6 @@ input {
   animation: none !important;
   transition: none !important;
 }
+
+button:focus { outline: none; }
+button:focus-visible { outline: 1px solid rgba(255,255,255,0.25); outline-offset: 2px; }

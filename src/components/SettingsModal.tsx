@@ -219,7 +219,7 @@ export default function SettingsModal({ state, prefs, onPrefsChange, onChange, o
       <div className={`min-h-0 flex-1 flex-col ${settingsTab === "providers" ? "flex" : "hidden"}`}>
         {view === "list" && (
           <>
-            {header("Accounts")}
+            
             <div className="flex-1 overflow-y-auto px-5 py-4">
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-baseline gap-2">
@@ -245,7 +245,7 @@ export default function SettingsModal({ state, prefs, onPrefsChange, onChange, o
                   return (
                     <div
                       key={account.id}
-                      className={`rounded-lg border px-3 py-2.5 ${active ? "border-white/25 bg-white/[0.06]" : "border-white/10 bg-white/[0.02]"}`}
+                      className={`rounded-xl px-3 py-2.5 transition-colors ${active ? "bg-white/[0.07]" : "bg-white/[0.03] hover:bg-white/[0.05]"}`}
                     >
                       <div className="flex items-center gap-2">
                         <button
