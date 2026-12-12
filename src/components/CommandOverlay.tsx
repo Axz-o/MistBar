@@ -15,7 +15,7 @@ import {
 import { applyBackdrop, loadPreferences, savePreferences, type Preferences } from "../lib/preferences";
 import SettingsModal from "./SettingsModal";
 import ResponseCard from "./ResponseCard";
-import ModelIcon from "./ModelIcon";
+import ModelIcon, { ProviderLogo } from "./ModelIcon";
 
 const BASE_HEIGHT = 440;
 const EXPANDED_HEIGHT = 620;
@@ -257,9 +257,9 @@ export default function CommandOverlay() {
                     </p>
                     <span className="mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-zinc-200 text-[11px] font-semibold text-[#0A0A0B]">{initial}</span>
                   </div>
-                  <div className={`flex items-start gap-2.5 ${prefs.animations ? "animate-rise" : ""}`}>
+                  <div className={`flex items-start gap-3 ${prefs.animations ? "animate-rise" : ""}`}>
                     <ModelIcon account={account} />
-                    <div className="min-w-0 flex-1 pt-0.5">
+                    <div className="min-w-0 flex-1 pt-[1px]">
                   <ResponseCard
                     text={turn.response}
                     streaming={streaming && index === turns.length - 1}
@@ -308,7 +308,7 @@ export default function CommandOverlay() {
               onClick={() => (accounts.accounts.length ? setPickerOpen((v) => !v) : setSettingsOpen(true))}
               className="flex max-w-[220px] items-center gap-1.5 rounded-md px-2 py-1 hover:bg-white/5 hover:text-zinc-300"
             >
-              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${connected ? "bg-emerald-400" : "bg-zinc-600"}`} />
+              {connected && account ? <ProviderLogo account={account} size={13} className="text-zinc-200" /> : <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-600" />}
               <span className="truncate">{connected && account ? modelLabel(account) : "Connect a model"}</span>
               <ChevronDown className="h-3 w-3 shrink-0" />
             </button>
@@ -323,10 +323,10 @@ export default function CommandOverlay() {
           </div>
 
           {pickerOpen && (
-            <div className="absolute bottom-full right-3 z-10 mb-1 max-h-80 w-72 overflow-y-auto rounded-2xl border border-white/10 bg-[#161618]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+            <div className={`absolute bottom-full right-3 z-10 mb-1 max-h-80 w-72 origin-bottom-right overflow-y-auto rounded-2xl border border-white/10 bg-[#161618]/95 p-1.5 shadow-2xl backdrop-blur-xl ${prefs.animations ? "animate-menu" : ""}`} >
               {accounts.accounts.map((a) => (
                 <div key={a.id} className="pb-1">
-                  <p className="truncate px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wider text-zinc-500">{a.label}</p>
+                  <p className="flex items-center gap-1.5 truncate px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wider text-zinc-500"><ProviderLogo account={a} size={11} />{a.label}</p>
                   {modelsFor(a).map((m) => {
                     const active = a.id === accounts.activeId && a.selectedModel === m.id;
                     return (

@@ -13,6 +13,7 @@ Tauri v2 + Rust backend, React + TypeScript + Tailwind CSS v4 frontend, Vite bun
 - Thin borders only: `border-white/10` (hover up to `border-white/20`).
 - Typography in white and grays (`zinc-100` to `zinc-600`). No accent colors.
 - Icons: vector icons from `lucide-react` exclusively. No emoji anywhere in the interface.
+- Exception: AI provider logos come from `@lobehub/icons-static-svg`, rendered monochrome (white/gray masks).
 
 ## Architecture
 

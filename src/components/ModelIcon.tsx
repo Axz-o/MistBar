@@ -1,13 +1,34 @@
-import { Asterisk, Cpu, Hexagon, Network, Slash, Sparkle } from "lucide-react";
+import openai from "@lobehub/icons-static-svg/icons/openai.svg";
+import claude from "@lobehub/icons-static-svg/icons/claude.svg";
+import gemini from "@lobehub/icons-static-svg/icons/gemini.svg";
+import grok from "@lobehub/icons-static-svg/icons/grok.svg";
+import openrouter from "@lobehub/icons-static-svg/icons/openrouter.svg";
+import ollama from "@lobehub/icons-static-svg/icons/ollama.svg";
 import type { Account } from "../lib/accounts";
 
-export default function ModelIcon({ account, size = 22 }: { account: Account | null; size?: number }) {
-  const key = account?.authType === "cli" ? (account.cliKind === "claude" ? "anthropic" : "openai") : account?.provider;
-  const Icon =
-    key === "anthropic" ? Asterisk : key === "openai" ? Hexagon : key === "gemini" ? Sparkle : key === "xai" ? Slash : key === "openrouter" ? Network : Cpu;
+const logos: Record<string, string> = { openai, anthropic: claude, gemini, xai: grok, openrouter, local: ollama };
+
+export function providerKey(account: Account | null): string {
+  if (!account) return "local";
+  if (account.authType === "cli") return account.cliKind === "claude" ? "anthropic" : "openai";
+  return account.provider;
+}
+
+export function ProviderLogo({ account, size = 14, className = "" }: { account: Account | null; size?: number; className?: string }) {
+  const src = logos[providerKey(account)] ?? ollama;
   return (
-    <span style={{ width: size, height: size }} className="flex shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06]">
-      <Icon style={{ width: size * 0.55, height: size * 0.55 }} className="text-zinc-300" strokeWidth={1.75} />
+    <span
+      aria-hidden
+      className={`inline-block shrink-0 bg-current ${className}`}
+      style={{ width: size, height: size, WebkitMask: `url(${src}) center / contain no-repeat`, mask: `url(${src}) center / contain no-repeat` }}
+    />
+  );
+}
+
+export default function ModelIcon({ account, size = 26 }: { account: Account | null; size?: number }) {
+  return (
+    <span style={{ width: size, height: size }} className="flex shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-zinc-100">
+      <ProviderLogo account={account} size={Math.round(size * 0.55)} />
     </span>
   );
 }
