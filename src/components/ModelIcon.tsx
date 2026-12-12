@@ -14,7 +14,7 @@ function mono(svg: string, size: number): string {
     .replace(/fill="(?!none)[^"]*"/g, 'fill="currentColor"')
     .replace(/<svg([^>]*?)\swidth="[^"]*"/, "<svg$1")
     .replace(/<svg([^>]*?)\sheight="[^"]*"/, "<svg$1")
-    .replace("<svg", `<svg width="${size}" height="${size}"`);
+    .replace("<svg", `<svg width="${size}" height="${size}" style="display:block"`);
 }
 
 export function providerKey(account: Account | null): string {
@@ -25,7 +25,7 @@ export function providerKey(account: Account | null): string {
 
 export function ProviderLogo({ account, size = 14, className = "" }: { account: Account | null; size?: number; className?: string }) {
   const svg = logos[providerKey(account)] ?? ollama;
-  return <span aria-hidden className={`inline-flex shrink-0 items-center justify-center ${className}`} style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: mono(svg, size) }} />;
+  return <span aria-hidden className={`flex shrink-0 items-center justify-center leading-none ${className}`} style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: mono(svg, size) }} />;
 }
 
 export default function ModelIcon({ account, size = 26 }: { account: Account | null; size?: number }) {

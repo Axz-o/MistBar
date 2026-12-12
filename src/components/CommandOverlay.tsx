@@ -305,7 +305,7 @@ export default function CommandOverlay() {
             <button
               type="button"
               onClick={() => (accounts.accounts.length ? setPickerOpen((v) => !v) : setSettingsOpen(true))}
-              className="flex max-w-[220px] items-center gap-1.5 rounded-md px-2 py-1 hover:bg-white/5 hover:text-zinc-300"
+              className="flex h-7 max-w-[220px] items-center gap-1.5 rounded-md px-2 leading-none hover:bg-white/5 hover:text-zinc-300"
             >
               {connected && account ? <ProviderLogo account={account} size={13} className="text-zinc-200" /> : <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-600" />}
               <span className="truncate">{connected && account ? modelLabel(account) : "Connect a model"}</span>
@@ -335,7 +335,7 @@ export default function CommandOverlay() {
                         onClick={() => selectModel(a.id, m.id)}
                         className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12px] text-zinc-200 hover:bg-white/[0.08]"
                       >
-                        <span className="truncate">{m.label}</span>
+                        <span className="flex min-w-0 items-center gap-2"><ProviderLogo account={a} size={13} className="text-zinc-400" /><span className="truncate">{m.label}</span></span>
                         {active && <Check className="h-3.5 w-3.5 shrink-0 text-zinc-300" />}
                       </button>
                     );
