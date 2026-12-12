@@ -1,7 +1,9 @@
+mod oauth;
+
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, WebviewWindow,
+    AppHandle, Emitter, LogicalSize, Manager, WebviewWindow,
 };
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -38,6 +40,13 @@ fn toggle_overlay(app: &AppHandle) {
 #[tauri::command]
 fn hide_window(app: AppHandle) {
     hide_overlay(&app);
+}
+
+#[tauri::command]
+fn resize_window(app: AppHandle, height: f64) {
+    if let Some(window) = main_window(&app) {
+        let _ = window.set_size(LogicalSize::new(680.0, height.clamp(200.0, 720.0)));
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -89,7 +98,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![hide_window])
+        .invoke_handler(tauri::generate_handler![hide_window, resize_window, oauth::start_oauth_listener])
         .run(tauri::generate_context!())
         .expect("error while running Mistbar");
 }

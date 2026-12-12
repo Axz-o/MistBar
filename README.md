@@ -6,38 +6,29 @@
 
 # Mistbar
 
-**One shortcut. Glass overlay. Real actions on your desktop.**
+**One shortcut. Glass overlay. Real AI on your desktop.**
 
 <p>
-  <a href="https://github.com/TWOJ-NICK/mistbar/releases">
+  <a href="https://github.com/Axz-o/MistBar/releases">
     <img src="https://img.shields.io/badge/release-v0.1.0-white?style=flat-square&labelColor=0A0A0B&color=27272A" alt="Release v0.1.0" />
   </a>
-  <a href="https://github.com/TWOJ-NICK/mistbar/stargazers">
-    <img src="https://img.shields.io/github/stars/TWOJ-NICK/mistbar?style=flat-square&labelColor=0A0A0B&color=27272A" alt="GitHub Stars" />
+  <a href="https://github.com/Axz-o/MistBar/stargazers">
+    <img src="https://img.shields.io/github/stars/Axz-o/MistBar?style=flat-square&labelColor=0A0A0B&color=27272A" alt="GitHub Stars" />
   </a>
-  <a href="https://github.com/TWOJ-NICK/mistbar/blob/main/LICENSE">
-    <img src="https://img.shields.io/badge/license-MIT-white?style=flat-square&labelColor=0A0A0B&color=27272A" alt="MIT License" />
-  </a>
+  <img src="https://img.shields.io/badge/license-MIT-white?style=flat-square&labelColor=0A0A0B&color=27272A" alt="MIT License" />
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-white?style=flat-square&labelColor=0A0A0B&color=27272A" alt="Platform" />
   <img src="https://img.shields.io/badge/built%20with-Tauri%20%2B%20React-white?style=flat-square&labelColor=0A0A0B&color=27272A" alt="Built with Tauri and React" />
 </p>
 
 <p>
-  <a href="https://github.com/TWOJ-NICK/mistbar/releases/latest"><strong>Download Latest</strong></a>
+  <a href="https://github.com/Axz-o/MistBar/releases/latest"><strong>Download Latest</strong></a>
   &nbsp;&middot;&nbsp;
   <a href="#features">Features</a>
   &nbsp;&middot;&nbsp;
-  <a href="#architecture">Architecture</a>
+  <a href="#quick-start">Quick Start</a>
   &nbsp;&middot;&nbsp;
   <a href="#roadmap">Roadmap</a>
-  &nbsp;&middot;&nbsp;
-  <a href="#contributing">Contributing</a>
 </p>
-
-<br />
-
-<!-- Replace with a short screen recording / GIF of Mistbar in action -->
-<!-- <img src="./assets/demo.gif" width="760" alt="Mistbar Preview" /> -->
 
 </div>
 
@@ -45,27 +36,32 @@
 
 ## Why Mistbar?
 
-Most AI tools are trapped inside a browser tab. You still end up downloading files manually, renaming dozens of PDFs, copying data into spreadsheets, and clicking through repetitive web forms yourself.
+Most AI tools are trapped inside a browser tab. Mistbar puts a clean, blurred command bar over any window with one shortcut, and connects it to the model you choose: a cloud provider through OpenRouter or your own API key, or a fully local model through LM Studio or Ollama.
 
-**Mistbar brings AI directly onto your screen as a lightweight desktop autopilot:**
-
-- **Instant Glass Overlay (`Alt + Space`):** Summon a clean, blurred command bar over any active window without breaking your focus.
-- **Real Desktop & Web Actions:** Reads PDFs/DOCX/CSV, organizes messy folders, builds spreadsheets, and automates browser workflows in an isolated window.
-- **Background Status Pill:** Once you hit `Enter`, Mistbar collapses into a subtle corner pill while working quietly in the background.
-- **Human-in-the-Loop Safety:** Preview a clear action card before Mistbar touches your files or submits anything online.
-- **Bring Your Own Brain:** Connect OpenRouter, OpenAI, Anthropic, or run 100% locally and free via **Ollama** or **LM Studio**.
-
----
-
-## Features
+## Features (v0.1.0)
 
 | Capability | Description |
 | :--- | :--- |
-| **Command Bar** | Keyboard-first interface with one-click workflow presets for common daily tasks. |
-| **Local File Engine** | Batch rename files, sort folders by content, summarize documents, and export structured `.csv` / `.xlsx` tables. |
-| **Browser Autopilot** | Spin up an isolated Playwright browser to research pages, compare prices, or fill repetitive forms. |
-| **Approval Cards** | Every destructive or external action requires explicit confirmation before execution. |
-| **Modular Skills** | Extend Mistbar with lightweight `JSON` / `JS` workflow definitions without touching core code. |
+| **Glass Overlay** | `Alt + Space` shows, centers and focuses a frameless, always-on-top glass bar. `Esc` hides it instantly. |
+| **System Tray** | Runs quietly in the tray with `Show Mistbar` and `Quit`. |
+| **OpenRouter Login** | `Connect with OpenRouter` signs you in through the browser (OAuth PKCE) and stores the key automatically, no copy-pasting. |
+| **Manual API Key** | Use any OpenAI-compatible API with your own key and optional custom Base URL. |
+| **Local AI** | Detects running LM Studio (`:1234`) and Ollama (`:11434`) models and lets you pick one with a click. |
+| **Live Streaming** | Responses stream in real time into a monochrome card, with `Copy` for the whole answer and for every code block. |
+| **Quick Actions** | One-click presets for common tasks fill the command bar. |
+| **Connection Status** | The status bar shows the active model and connection state. |
+
+### Shortcuts
+
+| Shortcut | Action |
+| :--- | :--- |
+| `Alt + Space` | Show / hide Mistbar |
+| `Enter` | Run the prompt (opens Settings if no AI is connected) |
+| `Ctrl + N` | New prompt |
+| `Ctrl + ,` | Settings |
+| `Esc` | Close |
+
+Settings and keys are stored locally on your machine.
 
 ---
 
@@ -77,7 +73,6 @@ Most AI tools are trapped inside a browser tab. You still end up downloading fil
   <img src="https://img.shields.io/badge/React-0A0A0B?style=for-the-badge&logo=react&logoColor=white" alt="React" />
   <img src="https://img.shields.io/badge/TypeScript-0A0A0B?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Tailwind_CSS-0A0A0B?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
-  <img src="https://img.shields.io/badge/Playwright-0A0A0B?style=for-the-badge&logo=playwright&logoColor=white" alt="Playwright" />
 </p>
 
 ---
@@ -85,11 +80,42 @@ Most AI tools are trapped inside a browser tab. You still end up downloading fil
 ## Quick Start
 
 ### 1. Download Binary
-Grab the latest installer for Windows (`.exe` / `.msi`) or macOS (`.dmg`) from the **[Releases](https://github.com/TWOJ-NICK/mistbar/releases)** page.
+
+Grab the latest installer for Windows (`.exe` / `.msi`) or macOS (`.dmg`) from the **[Releases](https://github.com/Axz-o/MistBar/releases)** page.
 
 ### 2. Run from Source
+
+Requirements: Node.js 20+, Rust (stable) and the [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/).
+
 ```bash
-git clone [https://github.com/TWOJ-NICK/mistbar.git](https://github.com/TWOJ-NICK/mistbar.git)
-cd mistbar
+git clone https://github.com/Axz-o/MistBar.git
+cd MistBar
 npm install
 npm run tauri dev
+```
+
+### 3. Connect a Model
+
+Press `Alt + Space`, then `Ctrl + ,` and choose **Connect with OpenRouter**, enter an **API key**, or click **Detect local models**.
+
+---
+
+## Roadmap
+
+| Version | Milestone |
+| :--- | :--- |
+| `v0.1.0` | Glass overlay, tray, OpenRouter OAuth, API keys, local AI detection, streaming responses |
+| `v0.2.0` - `v0.9.0` | Prompt-to-plan engine with Human-in-the-Loop approval cards |
+| `v0.10.0` - `v0.29.0` | File skills: organize folders, batch rename, PDF and invoice extraction to CSV |
+| `v0.30.0` - `v0.49.0` | Browser skills: research, price comparison, page summaries |
+| `v0.50.0` - `v0.69.0` | Document skills: summaries, notes, exports, local knowledge context |
+| `v0.70.0` - `v0.84.0` | Custom skills, history and undo |
+| `v0.85.0` - `v0.89.0` | Hardening, performance, accessibility, pre-1.0 polish |
+
+## Safety
+
+Every action that changes files or touches the network is shown as a plan first and runs only after your approval.
+
+## License
+
+MIT
