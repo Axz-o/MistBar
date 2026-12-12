@@ -1,3 +1,4 @@
+mod backdrop;
 mod cli;
 mod oauth;
 
@@ -29,7 +30,7 @@ fn apply_backdrop(window: &WebviewWindow, enabled: bool) {
     #[cfg(target_os = "windows")]
     {
         if enabled {
-            let _ = window_vibrancy::apply_acrylic(window, Some((8, 8, 9, 90)));
+let _ = window_vibrancy::clear_acrylic(window);
         } else {
             let _ = window_vibrancy::clear_acrylic(window);
         }
@@ -47,6 +48,9 @@ fn apply_backdrop(window: &WebviewWindow, enabled: bool) {
 
 fn show_overlay(app: &AppHandle) {
     if let Some(window) = main_window(app) {
+        if let Ok(p) = window.cursor_position() {
+            backdrop::capture(app, p.x as i32, p.y as i32);
+        }
         fit_to_monitor(&window);
         let _ = window.show();
         let _ = window.unminimize();
@@ -101,12 +105,13 @@ pub fn run() {
                 })
                 .build(),
         )
+        .manage(backdrop::Backdrop::default())
         .setup(move |app| {
             app.global_shortcut().register(toggle_shortcut)?;
 
             if let Some(window) = app.get_webview_window("main") {
                 fit_to_monitor(&window);
-                apply_backdrop(&window, true);
+                apply_backdrop(&window, false);
             }
 
             let show_item = MenuItem::with_id(app, "show", "Show Mistbar", true, None::<&str>)?;
@@ -144,6 +149,7 @@ pub fn run() {
             hide_window,
             resize_window,
             set_backdrop,
+            backdrop::get_backdrop,
             oauth::oauth_pkce,
             cli::cli_status,
             cli::cli_run,

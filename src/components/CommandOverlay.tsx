@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { ArrowUp, Check, ChevronDown, Plus, Settings, Sparkles } from "lucide-react";
 import { presets, type Preset } from "../skills/presets";
 import { hideWindow, onWindowShown } from "../lib/window";
@@ -44,6 +45,11 @@ export default function CommandOverlay() {
   const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [openKey, setOpenKey] = useState(0);
+  const [shot, setShot] = useState<string | null>(null);
+
+  const loadShot = useCallback(() => {
+    invoke<string | null>("get_backdrop").then(setShot).catch(() => setShot(null));
+  }, []);
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -88,13 +94,14 @@ export default function CommandOverlay() {
     window.addEventListener("focus", focusInput);
     const unlisten = onWindowShown(() => {
       setOpenKey((k) => k + 1);
+      loadShot();
       focusInput();
     });
     return () => {
       window.removeEventListener("focus", focusInput);
       unlisten.then((fn) => fn());
     };
-  }, [focusInput]);
+  }, [focusInput, loadShot]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -182,8 +189,12 @@ export default function CommandOverlay() {
     <div
       key={openKey}
       onMouseDown={(e) => e.target === e.currentTarget && hideWindow()}
-      className={`flex h-full w-full items-center justify-center ${prefs.screenBlur ? "bg-black/30" : ""} ${prefs.animations ? "animate-fade" : "no-motion"}`}
+      className={`flex h-full w-full items-center justify-center relative ${prefs.animations ? "animate-fade" : "no-motion"}`}
     >
+      {prefs.screenBlur && shot && (
+        <img src={shot} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover" style={{ filter: "blur(28px) brightness(0.55) saturate(1.2)" }} />
+      )}
+      {prefs.screenBlur && <div className="pointer-events-none absolute inset-0 bg-black/25" />}
       <div
         onPointerDown={startDrag}
         style={{
