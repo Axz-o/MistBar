@@ -43,7 +43,7 @@ const catalog: Record<string, ModelOption[]> = {
   ],
 };
 
-export function modelsFor(account: Account, discovered: string[] = []): ModelOption[] {
+export function modelsFor(account: Account, discovered: string[] = account.availableModels ?? []): ModelOption[] {
   const key = account.authType === "cli" ? account.cliKind ?? "" : account.provider;
   const base = catalog[key] ?? [];
   const extra = discovered.filter((id) => !base.some((m) => m.id === id)).map((id) => ({ id, label: id }));

@@ -157,6 +157,7 @@ export default function SettingsModal({ state, prefs, onPrefsChange, onChange, o
       }
       const list = await listAccountModels(account);
       setModels((m) => ({ ...m, [account.id]: list }));
+      updateAccount(account.id, { availableModels: list });
       setStatus(`${list.length} models available`);
     });
 

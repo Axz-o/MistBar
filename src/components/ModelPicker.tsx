@@ -49,7 +49,7 @@ export default function ModelPicker({ accounts, prefs, onSelect, onEffort, onMan
             <div key={a.id} className="pb-1">
               <p className="truncate px-2 pb-1 pt-1 text-[11px] text-zinc-500">{a.label}</p>
               {modelsFor(a)
-                .filter((m) => m.label.toLowerCase().includes(query.toLowerCase()))
+                .filter((m) => m.label.toLowerCase().includes(query.toLowerCase()) || m.id.toLowerCase().includes(query.toLowerCase()))
                 .map((m) => {
                   const on = a.id === accounts.activeId && a.selectedModel === m.id;
                   return (

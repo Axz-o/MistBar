@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, ChevronDown, Plus, Settings, Sparkles } from "lucide-react";
 import { presets, type Preset } from "../skills/presets";
 import { hideWindow, onBackdrop, onWindowShown } from "../lib/window";
-import { streamChat } from "../lib/ai";
+import { listAccountModels, streamChat } from "../lib/ai";
 import { modelLabel } from "../lib/models";
 import {
   activeAccount,
@@ -174,6 +174,23 @@ export default function CommandOverlay() {
       focusInput();
     }
   };
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    accounts.accounts
+      .filter((a) => a.authType !== "cli" && !a.availableModels?.length)
+      .forEach((a) =>
+        listAccountModels(a)
+          .then((list) =>
+            setAccounts((prev) => {
+              const next = { ...prev, accounts: prev.accounts.map((x) => (x.id === a.id ? { ...x, availableModels: list } : x)) };
+              saveAccounts(next);
+              return next;
+            }),
+          )
+          .catch(() => {}),
+      );
+  }, [pickerOpen]);
 
   const selectModel = (accountId: string, model: string) => {
     updateAccounts({

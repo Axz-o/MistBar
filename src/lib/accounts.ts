@@ -89,6 +89,7 @@ export interface Account {
   cliKind?: CliKind;
   baseUrl: string;
   selectedModel: string;
+  availableModels?: string[];
 }
 
 export interface AccountsState {
