@@ -155,6 +155,7 @@ pub fn run() {
             cli::cli_account_status,
             cli::cli_remove_account,
             cli::open_in_editor,
+            cli::open_file,
             files::list_folder,
             files::apply_moves,
             files::undo_moves

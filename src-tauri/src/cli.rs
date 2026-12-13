@@ -382,3 +382,16 @@ pub fn open_in_editor(path: String) -> Result<bool, String> {
     }
     command(&program).arg(&path).spawn().map(|_| true).map_err(|e| e.to_string())
 }
+
+#[tauri::command]
+pub fn open_file(app: AppHandle, path: String, reveal: bool) -> Result<(), String> {
+    let p = std::path::PathBuf::from(&path);
+    if !p.exists() {
+        return Err(format!("File not found: {}", path));
+    }
+    if reveal {
+        app.opener().reveal_item_in_dir(&p).map_err(|e| e.to_string())
+    } else {
+        app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
+    }
+}
