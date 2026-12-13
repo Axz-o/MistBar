@@ -53,15 +53,20 @@ async function streamCli(account: Account, prompt: string, onToken: (t: string) 
         unDone.then((fn) => fn());
         reject(new DOMException("Aborted", "AbortError"));
       });
-      unDone.then(() => invoke("cli_run", { kind: account.cliKind, accountId: account.id, prompt: `${SYSTEM_PROMPT}\n\n${prompt}`, model, runId, effort: loadPreferences().effort, access: loadPreferences().access }).catch(reject));
+      unDone.then(() => invoke("cli_run", { kind: account.cliKind, accountId: account.id, prompt: `${systemPrompt()}\n\n${prompt}`, model, runId, effort: loadPreferences().effort, access: loadPreferences().access }).catch(reject));
     });
   } finally {
     unChunk();
   }
 }
 
-const SYSTEM_PROMPT =
-  "You are Mistbar, a concise desktop assistant. Answer clearly and briefly. Never claim to have modified files or performed web actions.";
+function systemPrompt(): string {
+  const access = loadPreferences().access;
+  const base = "You are Mistbar, a concise desktop assistant. Answer clearly and briefly.";
+  if (access === "full") return `${base} You have full access to the user's computer: you can create, edit and delete files and run commands. When asked to save or create something, do it directly and report the full path.`;
+  if (access === "read") return `${base} You can read the user's files but must not modify them. Never claim to have modified files.`;
+  return `${base} You have no file or web access. Never claim to have modified files or performed web actions.`;
+}
 
 function trimUrl(url: string): string {
   return url.trim().replace(/\/+$/, "");
@@ -177,7 +182,7 @@ export async function streamChat(
         model: account.selectedModel,
         max_tokens: 4096,
         stream: true,
-        system: SYSTEM_PROMPT,
+        system: systemPrompt(),
         messages: [{ role: "user", content: prompt }],
       }),
     });
@@ -205,7 +210,7 @@ export async function streamChat(
       stream: true,
       ...(["openai", "xai", "openrouter"].includes(account.provider) ? { reasoning_effort: loadPreferences().effort } : {}),
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: systemPrompt() },
         { role: "user", content: prompt },
       ],
     }),
