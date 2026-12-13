@@ -1,7 +1,16 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openPath, openUrl } from "@tauri-apps/plugin-opener";
+
+function fixLinks(text: string): string {
+  return text.replace(/\]\(([A-Za-z]:\\[^)\n]*|\/[^)\n]* [^)\n]*)\)/g, (_, p) => `](<${p}>)`);
+}
+
+function openTarget(href: string) {
+  if (/^[A-Za-z]:[\\/]/.test(href) || href.startsWith("file:")) openPath(decodeURI(href.replace(/^file:\/+/, ""))).catch(() => {});
+  else openUrl(href).catch(() => {});
+}
 import { Check, Copy } from "lucide-react";
 
 function CopyButton({ text, label }: { text: string; label?: string }) {
@@ -30,6 +39,7 @@ export default function ResponseCard({ text, streaming, error }: ResponseCardPro
     <div className="group select-text text-[15px] leading-[1.65] text-zinc-200">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        urlTransform={(u) => u}
         components={{
           p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
           strong: ({ children }) => <strong className="font-semibold text-zinc-50">{children}</strong>,
@@ -42,7 +52,7 @@ export default function ResponseCard({ text, streaming, error }: ResponseCardPro
           blockquote: ({ children }) => <blockquote className="mb-3 border-l-2 border-white/15 pl-3 text-zinc-400">{children}</blockquote>,
           hr: () => <hr className="my-4 border-white/10" />,
           a: ({ href, children }) => (
-            <a href={href} onClick={(e) => { e.preventDefault(); if (href) openUrl(href); }} className="text-zinc-100 underline decoration-white/30 underline-offset-2 hover:decoration-white/70">
+            <a href={href} onClick={(e) => { e.preventDefault(); if (href) openTarget(href); }} className="text-zinc-100 underline decoration-white/30 underline-offset-2 hover:decoration-white/70">
               {children}
             </a>
           ),
@@ -68,7 +78,7 @@ export default function ResponseCard({ text, streaming, error }: ResponseCardPro
           pre: ({ children }) => <>{children}</>,
         }}
       >
-        {text}
+        {fixLinks(text)}
       </ReactMarkdown>
       {streaming && !text && <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-zinc-400" />}
       {streaming && text && <span className="inline-block h-3.5 w-1 animate-pulse bg-zinc-400 align-middle" />}

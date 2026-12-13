@@ -266,7 +266,7 @@ fn extract_text(kind: &str, line: &str) -> Option<String> {
         return None;
     }
     if value["type"] == "item.completed" && value["item"]["type"] == "agent_message" {
-        return value["item"]["text"].as_str().map(|t| format!("{}\n", t));
+        return value["item"]["text"].as_str().map(|t| format!("{}\n\n", t));
     }
     None
 }
