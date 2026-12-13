@@ -1,4 +1,7 @@
 import { useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Check, Copy } from "lucide-react";
 
 function CopyButton({ text, label }: { text: string; label?: string }) {
@@ -9,36 +12,11 @@ function CopyButton({ text, label }: { text: string; label?: string }) {
     setTimeout(() => setCopied(false), 1500);
   };
   return (
-    <button
-      type="button"
-      onClick={copy}
-      className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-zinc-500 transition-colors hover:bg-white/5 hover:text-zinc-300"
-    >
+    <button type="button" onClick={copy} className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-zinc-500 transition-colors hover:bg-white/5 hover:text-zinc-300">
       {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
       {label && <span>{copied ? "Copied" : label}</span>}
     </button>
   );
-}
-
-interface Segment {
-  type: "text" | "code";
-  content: string;
-  lang?: string;
-}
-
-function parse(text: string): Segment[] {
-  const segments: Segment[] = [];
-  const regex = /```(\w*)\n?([\s\S]*?)(```|$)/g;
-  let last = 0;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(text)) !== null) {
-    if (match.index > last) segments.push({ type: "text", content: text.slice(last, match.index) });
-    segments.push({ type: "code", content: match[2].replace(/\n$/, ""), lang: match[1] });
-    last = regex.lastIndex;
-    if (match[0].length === 0) break;
-  }
-  if (last < text.length) segments.push({ type: "text", content: text.slice(last) });
-  return segments;
 }
 
 interface ResponseCardProps {
@@ -49,29 +27,54 @@ interface ResponseCardProps {
 
 export default function ResponseCard({ text, streaming, error }: ResponseCardProps) {
   return (
-    <div className="group space-y-3 text-[15px] leading-[1.65] text-zinc-200">
-      {parse(text).map((segment, index) =>
-        segment.type === "code" ? (
-          <div key={index} className="overflow-hidden rounded-xl bg-black/40">
-            <div className="flex items-center justify-between px-3 py-1">
-              <span className="text-[10px] uppercase tracking-wider text-zinc-600">{segment.lang || "code"}</span>
-              <CopyButton text={segment.content} label="Copy" />
-            </div>
-            <pre className="overflow-x-auto px-3 pb-2.5 font-mono text-[13px] text-zinc-300">
-              <code>{segment.content}</code>
-            </pre>
-          </div>
-        ) : (
-          <p key={index} className="select-text whitespace-pre-wrap">
-            {segment.content}
-          </p>
-        ),
-      )}
+    <div className="group select-text text-[15px] leading-[1.65] text-zinc-200">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+          strong: ({ children }) => <strong className="font-semibold text-zinc-50">{children}</strong>,
+          em: ({ children }) => <em className="italic text-zinc-300">{children}</em>,
+          h1: ({ children }) => <h1 className="mb-2 mt-4 text-[18px] font-semibold text-zinc-50 first:mt-0">{children}</h1>,
+          h2: ({ children }) => <h2 className="mb-2 mt-4 text-[16px] font-semibold text-zinc-50 first:mt-0">{children}</h2>,
+          h3: ({ children }) => <h3 className="mb-1.5 mt-3 text-[15px] font-semibold text-zinc-100 first:mt-0">{children}</h3>,
+          ul: ({ children }) => <ul className="mb-3 list-disc space-y-1 pl-5 marker:text-zinc-500">{children}</ul>,
+          ol: ({ children }) => <ol className="mb-3 list-decimal space-y-1 pl-5 marker:text-zinc-500">{children}</ol>,
+          blockquote: ({ children }) => <blockquote className="mb-3 border-l-2 border-white/15 pl-3 text-zinc-400">{children}</blockquote>,
+          hr: () => <hr className="my-4 border-white/10" />,
+          a: ({ href, children }) => (
+            <a href={href} onClick={(e) => { e.preventDefault(); if (href) openUrl(href); }} className="text-zinc-100 underline decoration-white/30 underline-offset-2 hover:decoration-white/70">
+              {children}
+            </a>
+          ),
+          table: ({ children }) => <div className="mb-3 overflow-x-auto"><table className="w-full text-[13px]">{children}</table></div>,
+          th: ({ children }) => <th className="border-b border-white/10 px-2 py-1.5 text-left font-medium text-zinc-300">{children}</th>,
+          td: ({ children }) => <td className="border-b border-white/[0.05] px-2 py-1.5">{children}</td>,
+          code: ({ className, children }) => {
+            const lang = /language-(\w+)/.exec(className ?? "")?.[1];
+            const content = String(children).replace(/\n$/, "");
+            if (!lang && !content.includes("\n")) {
+              return <code className="rounded-md bg-white/[0.08] px-1.5 py-0.5 font-mono text-[13px] text-zinc-100">{content}</code>;
+            }
+            return (
+              <div className="mb-3 overflow-hidden rounded-xl bg-black/40">
+                <div className="flex items-center justify-between px-3 py-1">
+                  <span className="text-[10px] text-zinc-600">{lang || "code"}</span>
+                  <CopyButton text={content} label="Copy" />
+                </div>
+                <pre className="overflow-x-auto px-3 pb-2.5 font-mono text-[13px] text-zinc-300"><code>{content}</code></pre>
+              </div>
+            );
+          },
+          pre: ({ children }) => <>{children}</>,
+        }}
+      >
+        {text}
+      </ReactMarkdown>
       {streaming && !text && <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-zinc-400" />}
       {streaming && text && <span className="inline-block h-3.5 w-1 animate-pulse bg-zinc-400 align-middle" />}
       {error && <p className="text-[14px] text-zinc-400">{/workspace routing|Reconnecting/i.test(error) ? "Codex could not reach OpenAI right now. Try again in a moment or sign in again in Settings." : error}</p>}
       {text && !streaming && (
-        <div className="opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="mt-1 opacity-0 transition-opacity group-hover:opacity-100">
           <CopyButton text={text} label="Copy" />
         </div>
       )}
