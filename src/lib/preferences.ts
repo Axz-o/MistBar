@@ -5,7 +5,7 @@ export interface Preferences {
   draggable: boolean;
   animations: boolean;
   userName: string;
-  access: "chat" | "read";
+  access: "chat" | "read" | "full";
   effort: "low" | "medium" | "high";
 }
 

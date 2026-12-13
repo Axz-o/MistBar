@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Brain, Eye, MessageSquare, ArrowUp, Check, ChevronDown, Plus, Settings, Sparkles } from "lucide-react";
+import { ArrowUp, ChevronDown, Plus, Settings, Sparkles } from "lucide-react";
 import { presets, type Preset } from "../skills/presets";
 import { hideWindow, onBackdrop, onWindowShown } from "../lib/window";
 import { streamChat } from "../lib/ai";
-import { modelLabel, modelsFor } from "../lib/models";
+import { modelLabel } from "../lib/models";
 import {
   activeAccount,
   isReady,
@@ -15,6 +15,8 @@ import {
 import { applyBackdrop, loadPreferences, savePreferences, type Preferences } from "../lib/preferences";
 import SettingsModal from "./SettingsModal";
 import ResponseCard from "./ResponseCard";
+import ModelPicker from "./ModelPicker";
+import PermissionMenu, { AccessIcon, accessLabel } from "./PermissionMenu";
 import PlanCard from "./PlanCard";
 import { buildPlan, detectFolder, type OrganizePlan } from "../skills/organize";
 import ModelIcon, { ProviderLogo } from "./ModelIcon";
@@ -43,6 +45,7 @@ export default function CommandOverlay() {
   const [accounts, setAccounts] = useState<AccountsState>(loadAccounts);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [permOpen, setPermOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
@@ -110,7 +113,7 @@ export default function CommandOverlay() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        if (pickerOpen) setPickerOpen(false);
+        if (pickerOpen || permOpen) { setPickerOpen(false); setPermOpen(false); }
         else hideWindow();
       } else if (event.ctrlKey && event.key === ",") {
         event.preventDefault();
@@ -122,7 +125,7 @@ export default function CommandOverlay() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [newPrompt, pickerOpen]);
+  }, [newPrompt, pickerOpen, permOpen]);
 
   const applyPreset = (preset: Preset) => {
     setQuery(preset.prompt);
@@ -313,25 +316,15 @@ export default function CommandOverlay() {
           <div className="flex items-center gap-1">
             <button
               type="button"
-              title={prefs.access === "read" ? "AI can read your files (never changes them)" : "AI can only chat"}
-              onClick={() => updatePrefs({ ...prefs, access: prefs.access === "read" ? "chat" : "read" })}
+              onClick={() => { setPermOpen((v) => !v); setPickerOpen(false); }}
               className="flex h-7 items-center gap-1.5 rounded-md px-2 leading-none hover:bg-white/5 hover:text-zinc-300"
             >
-              {prefs.access === "read" ? <Eye className="h-3.5 w-3.5" /> : <MessageSquare className="h-3.5 w-3.5" />}
-              {prefs.access === "read" ? "Read files" : "Chat only"}
+              <AccessIcon access={prefs.access} />
+              {accessLabel(prefs.access)}
             </button>
             <button
               type="button"
-              title="Thinking level"
-              onClick={() => updatePrefs({ ...prefs, effort: prefs.effort === "low" ? "medium" : prefs.effort === "medium" ? "high" : "low" })}
-              className="flex h-7 items-center gap-1.5 rounded-md px-2 leading-none hover:bg-white/5 hover:text-zinc-300"
-            >
-              <Brain className="h-3.5 w-3.5" />
-              {prefs.effort[0].toUpperCase() + prefs.effort.slice(1)}
-            </button>
-            <button
-              type="button"
-              onClick={() => (accounts.accounts.length ? setPickerOpen((v) => !v) : setSettingsOpen(true))}
+              onClick={() => { setPermOpen(false); if (accounts.accounts.length) setPickerOpen((v) => !v); else setSettingsOpen(true); }}
               className="flex h-7 max-w-[220px] items-center gap-1.5 rounded-md px-2 leading-none hover:bg-white/5 hover:text-zinc-300"
             >
               {connected && account ? <ProviderLogo account={account} size={13} className="text-zinc-200" /> : <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-600" />}
@@ -349,40 +342,15 @@ export default function CommandOverlay() {
           </div>
 
           {pickerOpen && (
-            <div className={`absolute inset-x-0 bottom-full z-10 max-h-72 overflow-y-auto bg-[#1a1a1c] px-3 pb-1 pt-2 shadow-[0_-12px_24px_-12px_rgba(0,0,0,0.6)] ${prefs.animations ? "animate-drawer" : ""}`} >
-              {accounts.accounts.map((a) => (
-                <div key={a.id} className="pb-1">
-                  <p className="flex items-center gap-1.5 truncate px-2.5 pb-1 pt-1 text-[11px] text-zinc-500"><ProviderLogo account={a} size={11} />{a.label}</p>
-                  {modelsFor(a).map((m) => {
-                    const active = a.id === accounts.activeId && a.selectedModel === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => selectModel(a.id, m.id)}
-                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12px] text-zinc-200 hover:bg-white/[0.08]"
-                      >
-                        <span className="flex min-w-0 items-center gap-2"><ProviderLogo account={a} size={13} className="text-zinc-400" /><span className="truncate">{m.label}</span></span>
-                        {active && <Check className="h-3.5 w-3.5 shrink-0 text-zinc-300" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-              <div className="my-1 h-px bg-white/[0.06]" />
-              <button
-                type="button"
-                onClick={() => {
-                  setPickerOpen(false);
-                  setSettingsOpen(true);
-                }}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-200"
-              >
-                <Settings className="h-3.5 w-3.5" />
-                Manage accounts
-              </button>
-            </div>
+            <ModelPicker
+              accounts={accounts}
+              prefs={prefs}
+              onSelect={selectModel}
+              onEffort={(effort) => updatePrefs({ ...prefs, effort })}
+              onManage={() => { setPickerOpen(false); setSettingsOpen(true); }}
+            />
           )}
+          {permOpen && <PermissionMenu prefs={prefs} onChange={(access) => { updatePrefs({ ...prefs, access }); setPermOpen(false); }} />}
         </div>
 
       </div>

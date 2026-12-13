@@ -26,6 +26,8 @@ Tauri v2 + Rust backend, React + TypeScript + Tailwind CSS v4 frontend, Vite bun
 
 Every operation that modifies files or performs a network action must first present a plan to the user and execute only after explicit approval. No silent writes, moves, deletes or outbound requests on behalf of the user.
 
+The only exception is the "Full access" permission level, which the user must switch on explicitly in the UI. It is off by default.
+
 ## Code
 
 - Always deliver complete, clean files. No partial snippets.

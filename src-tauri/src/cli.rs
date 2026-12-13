@@ -295,7 +295,8 @@ pub async fn cli_run(
     effort: Option<String>,
     access: Option<String>,
 ) -> Result<(), String> {
-    let read_files = access.as_deref() == Some("read");
+    let full = access.as_deref() == Some("full");
+    let read_files = full || access.as_deref() == Some("read");
     let effort = effort.filter(|e| ["low", "medium", "high"].contains(&e.as_str()));
     let mut cmd = cli_command(&app, &kind, Some(&account_id))?;
     if kind == "claude" {
@@ -307,13 +308,16 @@ pub async fn cli_run(
             "--include-partial-messages",
             "--no-session-persistence",
             "--tools",
-            if read_files { "Read,Glob,Grep" } else { "" },
+            if full { "default" } else if read_files { "Read,Glob,Grep" } else { "" },
         ]);
+        if full {
+            cmd.arg("--dangerously-skip-permissions");
+        }
         if let Some(e) = &effort {
             cmd.args(["--effort", e]);
         }
     } else {
-        cmd.args(["exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only"]);
+        cmd.args(["exec", "--json", "--skip-git-repo-check", "--sandbox", if full { "danger-full-access" } else { "read-only" }]);
         if let Some(e) = &effort {
             cmd.args(["-c", &format!("model_reasoning_effort={}", e)]);
         }
