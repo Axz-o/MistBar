@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getProviderInfo, type Account } from "./accounts";
+import { loadPreferences } from "./preferences";
 
 export interface CliInfo {
   kind: "claude" | "codex";
@@ -52,7 +53,7 @@ async function streamCli(account: Account, prompt: string, onToken: (t: string) 
         unDone.then((fn) => fn());
         reject(new DOMException("Aborted", "AbortError"));
       });
-      unDone.then(() => invoke("cli_run", { kind: account.cliKind, accountId: account.id, prompt: `${SYSTEM_PROMPT}\n\n${prompt}`, model, runId }).catch(reject));
+      unDone.then(() => invoke("cli_run", { kind: account.cliKind, accountId: account.id, prompt: `${SYSTEM_PROMPT}\n\n${prompt}`, model, runId, effort: loadPreferences().effort, access: loadPreferences().access }).catch(reject));
     });
   } finally {
     unChunk();
@@ -202,6 +203,7 @@ export async function streamChat(
     body: JSON.stringify({
       model: account.selectedModel,
       stream: true,
+      ...(["openai", "xai", "openrouter"].includes(account.provider) ? { reasoning_effort: loadPreferences().effort } : {}),
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: prompt },

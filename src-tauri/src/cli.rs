@@ -292,7 +292,11 @@ pub async fn cli_run(
     prompt: String,
     model: Option<String>,
     run_id: String,
+    effort: Option<String>,
+    access: Option<String>,
 ) -> Result<(), String> {
+    let read_files = access.as_deref() == Some("read");
+    let effort = effort.filter(|e| ["low", "medium", "high"].contains(&e.as_str()));
     let mut cmd = cli_command(&app, &kind, Some(&account_id))?;
     if kind == "claude" {
         cmd.args([
@@ -303,10 +307,16 @@ pub async fn cli_run(
             "--include-partial-messages",
             "--no-session-persistence",
             "--tools",
-            "",
+            if read_files { "Read,Glob,Grep" } else { "" },
         ]);
+        if let Some(e) = &effort {
+            cmd.args(["--effort", e]);
+        }
     } else {
         cmd.args(["exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only"]);
+        if let Some(e) = &effort {
+            cmd.args(["-c", &format!("model_reasoning_effort={}", e)]);
+        }
     }
     if let Some(model) = model.filter(|m| !m.trim().is_empty()) {
         cmd.args(["--model", model.trim()]);
@@ -314,7 +324,13 @@ pub async fn cli_run(
     if kind == "codex" {
         cmd.arg("-");
     }
-    cmd.current_dir(std::env::temp_dir());
+    if read_files {
+        if let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
+            cmd.current_dir(home);
+        }
+    } else {
+        cmd.current_dir(std::env::temp_dir());
+    }
 
     let mut child = cmd
         .stdin(Stdio::piped())

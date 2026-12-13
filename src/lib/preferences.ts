@@ -5,6 +5,8 @@ export interface Preferences {
   draggable: boolean;
   animations: boolean;
   userName: string;
+  access: "chat" | "read";
+  effort: "low" | "medium" | "high";
 }
 
 const STORAGE_KEY = "mistbar.preferences";
@@ -14,6 +16,8 @@ export const defaultPreferences: Preferences = {
   draggable: false,
   animations: true,
   userName: "",
+  access: "chat",
+  effort: "medium",
 };
 
 export function loadPreferences(): Preferences {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, Check, ChevronDown, Plus, Settings, Sparkles } from "lucide-react";
+import { Brain, Eye, MessageSquare, ArrowUp, Check, ChevronDown, Plus, Settings, Sparkles } from "lucide-react";
 import { presets, type Preset } from "../skills/presets";
 import { hideWindow, onBackdrop, onWindowShown } from "../lib/window";
 import { streamChat } from "../lib/ai";
@@ -311,6 +311,24 @@ export default function CommandOverlay() {
             )}
           </div>
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              title={prefs.access === "read" ? "AI can read your files (never changes them)" : "AI can only chat"}
+              onClick={() => updatePrefs({ ...prefs, access: prefs.access === "read" ? "chat" : "read" })}
+              className="flex h-7 items-center gap-1.5 rounded-md px-2 leading-none hover:bg-white/5 hover:text-zinc-300"
+            >
+              {prefs.access === "read" ? <Eye className="h-3.5 w-3.5" /> : <MessageSquare className="h-3.5 w-3.5" />}
+              {prefs.access === "read" ? "Read files" : "Chat only"}
+            </button>
+            <button
+              type="button"
+              title="Thinking level"
+              onClick={() => updatePrefs({ ...prefs, effort: prefs.effort === "low" ? "medium" : prefs.effort === "medium" ? "high" : "low" })}
+              className="flex h-7 items-center gap-1.5 rounded-md px-2 leading-none hover:bg-white/5 hover:text-zinc-300"
+            >
+              <Brain className="h-3.5 w-3.5" />
+              {prefs.effort[0].toUpperCase() + prefs.effort.slice(1)}
+            </button>
             <button
               type="button"
               onClick={() => (accounts.accounts.length ? setPickerOpen((v) => !v) : setSettingsOpen(true))}
