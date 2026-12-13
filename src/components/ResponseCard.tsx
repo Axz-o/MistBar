@@ -1,14 +1,25 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { openPath, openUrl } from "@tauri-apps/plugin-opener";
+import { invoke } from "@tauri-apps/api/core";
+import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 
 function fixLinks(text: string): string {
   return text.replace(/\]\(([A-Za-z]:\\[^)\n]*|\/[^)\n]* [^)\n]*)\)/g, (_, p) => `](<${p}>)`);
 }
 
+const VIEW = ["html", "htm", "pdf", "png", "jpg", "jpeg", "gif", "webp", "svg", "mp4", "mp3", "txt", "docx", "xlsx"];
+const CODE = ["js", "ts", "tsx", "jsx", "css", "json", "py", "rs", "md", "java", "c", "cpp", "go", "sh", "ps1", "bat", "yml", "yaml", "toml", "xml"];
+
+async function openLocal(path: string) {
+  const ext = path.split(".").pop()?.toLowerCase() ?? "";
+  if (VIEW.includes(ext)) return openPath(path);
+  if (CODE.includes(ext) && (await invoke<boolean>("open_in_editor", { path }).catch(() => false))) return;
+  return revealItemInDir(path);
+}
+
 function openTarget(href: string) {
-  if (/^[A-Za-z]:[\\/]/.test(href) || href.startsWith("file:")) openPath(decodeURI(href.replace(/^file:\/+/, ""))).catch(() => {});
+  if (/^[A-Za-z]:[\\/]/.test(href) || href.startsWith("file:")) openLocal(decodeURI(href.replace(/^file:\/+/, ""))).catch(() => {});
   else openUrl(href).catch(() => {});
 }
 import { Check, Copy } from "lucide-react";

@@ -373,3 +373,12 @@ pub async fn cli_run(
 
     Ok(())
 }
+
+#[tauri::command]
+pub fn open_in_editor(path: String) -> Result<bool, String> {
+    let program = resolve_program("code");
+    if program == "code" {
+        return Ok(false);
+    }
+    command(&program).arg(&path).spawn().map(|_| true).map_err(|e| e.to_string())
+}
