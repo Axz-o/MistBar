@@ -1,5 +1,6 @@
 mod backdrop;
 mod cli;
+mod files;
 mod oauth;
 
 use tauri::{
@@ -152,7 +153,10 @@ pub fn run() {
             cli::cli_login,
             cli::cli_install,
             cli::cli_account_status,
-            cli::cli_remove_account
+            cli::cli_remove_account,
+            files::list_folder,
+            files::apply_moves,
+            files::undo_moves
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mistbar");

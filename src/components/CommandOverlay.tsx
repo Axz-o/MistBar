@@ -15,6 +15,8 @@ import {
 import { applyBackdrop, loadPreferences, savePreferences, type Preferences } from "../lib/preferences";
 import SettingsModal from "./SettingsModal";
 import ResponseCard from "./ResponseCard";
+import PlanCard from "./PlanCard";
+import { buildPlan, detectFolder, type OrganizePlan } from "../skills/organize";
 import ModelIcon, { ProviderLogo } from "./ModelIcon";
 
 const BASE_HEIGHT = 440;
@@ -24,6 +26,7 @@ interface Turn {
   prompt: string;
   response: string;
   error: string;
+  plan?: OrganizePlan;
 }
 
 function withHistory(turns: Turn[], prompt: string): string {
@@ -154,6 +157,12 @@ export default function CommandOverlay() {
       if (fresh !== account) {
         updateAccounts({ ...accounts, accounts: accounts.accounts.map((a) => (a.id === fresh.id ? fresh : a)) });
       }
+      const folder = detectFolder(prompt);
+      if (folder) {
+        const plan = await buildPlan(fresh, folder, prompt, controller.signal);
+        patchLast({ plan });
+        return;
+      }
       await streamChat(fresh, fullPrompt, (token) => patchLast((t) => ({ response: t.response + token })), controller.signal);
     } catch (e) {
       if ((e as Error).name !== "AbortError") patchLast({ error: (e as Error).message });
@@ -259,11 +268,11 @@ export default function CommandOverlay() {
                   <div className={`flex items-start gap-3 ${prefs.animations ? "animate-rise" : ""}`}>
                     <ModelIcon account={account} />
                     <div className="min-w-0 flex-1 pt-[1px]">
-                  <ResponseCard
+                  {turn.plan ? <PlanCard plan={turn.plan} /> : <ResponseCard
                     text={turn.response}
                     streaming={streaming && index === turns.length - 1}
                     error={turn.error}
-                  />
+                  />}
                     </div>
                   </div>
                 </div>
