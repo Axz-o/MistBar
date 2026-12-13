@@ -42,16 +42,13 @@ Most AI tools are trapped inside a browser tab. Mistbar puts a clean, blurred co
 
 | Capability | Description |
 | :--- | :--- |
-| **Glass Overlay** | `Alt + Space` shows, centers and focuses a frameless, always-on-top glass bar. `Esc` hides it instantly. |
-| **System Tray** | Runs quietly in the tray with `Show Mistbar` and `Quit`. |
-| **Multi-Account** | Connect up to 20 accounts (OpenRouter, Google Gemini, Anthropic Claude, OpenAI, xAI Grok, Local AI) and switch between them from the status bar. |
-| **Browser Sign-in** | OAuth PKCE in your browser for OpenRouter and Google Gemini (with your own Google Client ID), via a temporary local callback port. |
-| **API Keys** | Paste a key for any supported provider, with optional custom Base URL. Native Anthropic streaming included. |
-| **Claude Code / Codex** | Use your Claude or ChatGPT subscription through the official CLI installed on your computer (like OpenBot). You sign in inside the official tool; Mistbar runs it without file or shell tools. |
-| **Local AI** | Detects running LM Studio (`:1234`) and Ollama (`:11434`) models and lets you pick one with a click. |
-| **Live Streaming** | Responses stream in real time into a monochrome card, with `Copy` for the whole answer and for every code block. |
-| **Quick Actions** | One-click presets for common tasks fill the command bar. |
-| **Connection Status** | The status bar shows the active model and connection state. |
+| **Glass Overlay** | `Alt + Space` opens a panel over a blurred screen. `Esc` or a click outside closes it. |
+| **Your Subscriptions** | Use ChatGPT and Claude through the official Codex and Claude Code CLI. Mistbar downloads them and signs you in through the browser. |
+| **API Keys and Local AI** | OpenRouter (OAuth or key), Gemini, OpenAI, xAI, plus LM Studio and Ollama. Keys live in the system keychain. |
+| **Model Picker** | Provider logos, model search, full model lists and thinking effort (Low, Medium, High). |
+| **Permissions** | Chat only, Read files or Full access. Full access is off by default. |
+| **Organize Folders** | Sort Downloads, Desktop or Documents by type and month. Review the plan, Apply, Undo. |
+| **Rich Answers** | Markdown, code blocks with Copy and clickable file links. |
 
 ### Shortcuts
 
