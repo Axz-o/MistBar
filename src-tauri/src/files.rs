@@ -59,7 +59,7 @@ pub fn list_folder(app: AppHandle, folder: String) -> Result<FolderListing, Stri
             .map(|d| d.as_secs())
             .unwrap_or(0);
         files.push(FileEntry { name: entry.file_name().to_string_lossy().into_owned(), size: meta.len(), modified });
-        if files.len() >= 500 {
+        if files.len() >= 5000 {
             break;
         }
     }
