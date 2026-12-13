@@ -6,6 +6,7 @@ import { listAccountModels, streamChat } from "../lib/ai";
 import { modelLabel } from "../lib/models";
 import {
   activeAccount,
+  hydrateAccounts,
   isReady,
   loadAccounts,
   refreshIfNeeded,
@@ -79,6 +80,14 @@ export default function CommandOverlay() {
     setStreaming(false);
     focusInput();
   }, [focusInput]);
+
+  useEffect(() => {
+    const initial = loadAccounts();
+    hydrateAccounts(initial).then((full) => {
+      saveAccounts(full);
+      setAccounts(full);
+    });
+  }, []);
 
   useEffect(() => {
     applyBackdrop(prefs.screenBlur).catch(() => {});

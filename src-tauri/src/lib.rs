@@ -2,6 +2,7 @@ mod backdrop;
 mod cli;
 mod files;
 mod oauth;
+mod secrets;
 
 use tauri::{
     menu::{Menu, MenuItem},
@@ -156,6 +157,9 @@ pub fn run() {
             cli::cli_remove_account,
             cli::open_in_editor,
             cli::open_file,
+            secrets::secret_set,
+            secrets::secret_get,
+            secrets::secret_delete,
             files::list_folder,
             files::apply_moves,
             files::undo_moves

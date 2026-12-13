@@ -132,8 +132,36 @@ export function loadAccounts(): AccountsState {
   return { accounts: [], activeId: null };
 }
 
+const SECRET_FIELDS = ["apiKey", "accessToken", "refreshToken"] as const;
+
 export function saveAccounts(state: AccountsState): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  const stripped = state.accounts.map((acc) => {
+    const copy = { ...acc };
+    for (const field of SECRET_FIELDS) {
+      const value = copy[field];
+      const key = `${acc.id}.${field}`;
+      if (value) invoke("secret_set", { key, value }).catch(() => {});
+      else invoke("secret_delete", { key }).catch(() => {});
+      delete copy[field];
+    }
+    return copy;
+  });
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, accounts: stripped }));
+}
+
+export async function hydrateAccounts(state: AccountsState): Promise<AccountsState> {
+  const accounts = await Promise.all(
+    state.accounts.map(async (acc) => {
+      const copy = { ...acc };
+      for (const field of SECRET_FIELDS) {
+        if (copy[field]) continue;
+        const value = await invoke<string | null>("secret_get", { key: `${acc.id}.${field}` }).catch(() => null);
+        if (value) copy[field] = value;
+      }
+      return copy;
+    }),
+  );
+  return { ...state, accounts };
 }
 
 export function activeAccount(state: AccountsState): Account | null {
